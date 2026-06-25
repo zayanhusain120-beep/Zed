@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setExtraHeadersGetter } from "@workspace/api-client-react";
 import { WorkerLayout } from "@/components/worker-layout";
+import { AdminLayout } from "@/components/admin-layout";
 
 import { LandingPage } from "@/pages/landing";
 import { PasscodePage } from "@/pages/passcode";
@@ -36,11 +37,11 @@ function ProtectedWorkerRoute({ children }: { children: React.ReactNode }) {
   return <WorkerLayout>{children}</WorkerLayout>;
 }
 
-function ProtectedAdminRoute({ component: Component }: { component: React.ComponentType }) {
+function ProtectedAdminRoute({ children }: { children: React.ReactNode }) {
   const role = getStoredRole();
   if (!role) return <Redirect to="/access" />;
   if (role !== "admin") return <Redirect to="/dashboard" />;
-  return <Component />;
+  return <AdminLayout>{children}</AdminLayout>;
 }
 
 function HomeRedirect() {
@@ -83,18 +84,34 @@ function AppRoutes() {
         )}
       </Route>
 
-      {/* Admin routes */}
+      {/* Admin routes — all wrapped in sidebar layout */}
       <Route path="/admin">
-        {() => <ProtectedAdminRoute component={AdminDashboard} />}
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminDashboard />
+          </ProtectedAdminRoute>
+        )}
       </Route>
       <Route path="/admin/projects/new">
-        {() => <ProtectedAdminRoute component={AdminProjectForm} />}
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminProjectForm />
+          </ProtectedAdminRoute>
+        )}
       </Route>
       <Route path="/admin/projects/:id/edit">
-        {() => <ProtectedAdminRoute component={AdminProjectForm} />}
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminProjectForm />
+          </ProtectedAdminRoute>
+        )}
       </Route>
       <Route path="/admin/projects/:id">
-        {() => <ProtectedAdminRoute component={AdminProjectDetail} />}
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminProjectDetail />
+          </ProtectedAdminRoute>
+        )}
       </Route>
 
       <Route>
