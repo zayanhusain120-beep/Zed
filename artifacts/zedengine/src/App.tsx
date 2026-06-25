@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { setExtraHeadersGetter } from "@workspace/api-client-react";
+import { WorkerLayout } from "@/components/worker-layout";
 
 import { LandingPage } from "@/pages/landing";
 import { PasscodePage } from "@/pages/passcode";
@@ -22,23 +23,23 @@ function getStoredRole(): "worker" | "admin" | null {
   return null;
 }
 
-setExtraHeadersGetter(() => {
+setExtraHeadersGetter((): Record<string, string> => {
   const role = getStoredRole();
-  return role ? { "X-Role": role } : {};
+  if (role) return { "X-Role": role };
+  return {};
 });
 
-function ProtectedRoute({
-  component: Component,
-  allowedRole,
-}: {
-  component: React.ComponentType;
-  allowedRole: "admin" | "worker";
-}) {
+function ProtectedWorkerRoute({ children }: { children: React.ReactNode }) {
   const role = getStoredRole();
   if (!role) return <Redirect to="/access" />;
-  if (role !== allowedRole) {
-    return <Redirect to={role === "admin" ? "/admin" : "/dashboard"} />;
-  }
+  if (role !== "worker") return <Redirect to="/admin" />;
+  return <WorkerLayout>{children}</WorkerLayout>;
+}
+
+function ProtectedAdminRoute({ component: Component }: { component: React.ComponentType }) {
+  const role = getStoredRole();
+  if (!role) return <Redirect to="/access" />;
+  if (role !== "admin") return <Redirect to="/dashboard" />;
   return <Component />;
 }
 
@@ -66,29 +67,39 @@ function AppRoutes() {
       <Route path="/" component={HomeRedirect} />
       <Route path="/access" component={PasscodePage} />
 
+      {/* Worker routes — all wrapped in sidebar layout */}
       <Route path="/dashboard">
-        {() => <ProtectedRoute component={WorkerDashboard} allowedRole="worker" />}
+        {() => (
+          <ProtectedWorkerRoute>
+            <WorkerDashboard />
+          </ProtectedWorkerRoute>
+        )}
       </Route>
       <Route path="/projects/:id">
-        {() => <ProtectedRoute component={WorkerProjectDetail} allowedRole="worker" />}
+        {() => (
+          <ProtectedWorkerRoute>
+            <WorkerProjectDetail />
+          </ProtectedWorkerRoute>
+        )}
       </Route>
 
+      {/* Admin routes */}
       <Route path="/admin">
-        {() => <ProtectedRoute component={AdminDashboard} allowedRole="admin" />}
+        {() => <ProtectedAdminRoute component={AdminDashboard} />}
       </Route>
       <Route path="/admin/projects/new">
-        {() => <ProtectedRoute component={AdminProjectForm} allowedRole="admin" />}
+        {() => <ProtectedAdminRoute component={AdminProjectForm} />}
       </Route>
       <Route path="/admin/projects/:id/edit">
-        {() => <ProtectedRoute component={AdminProjectForm} allowedRole="admin" />}
+        {() => <ProtectedAdminRoute component={AdminProjectForm} />}
       </Route>
       <Route path="/admin/projects/:id">
-        {() => <ProtectedRoute component={AdminProjectDetail} allowedRole="admin" />}
+        {() => <ProtectedAdminRoute component={AdminProjectDetail} />}
       </Route>
 
       <Route>
         <div className="flex min-h-screen items-center justify-center bg-background text-foreground">
-          <h1 className="text-2xl font-mono uppercase tracking-tighter">404 NOT FOUND</h1>
+          <p className="text-sm text-muted-foreground">Page not found</p>
         </div>
       </Route>
     </Switch>
