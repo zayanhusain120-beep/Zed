@@ -14,9 +14,17 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useRef, useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, CheckCircle2, Paperclip, AlertCircle, FileText, MessageSquare } from "lucide-react";
+import {
+  ArrowLeft, CheckCircle2, Paperclip, AlertCircle,
+  FileText, MessageSquare, Flag, CalendarDays,
+} from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
 import { ComposeBar } from "@/components/compose-bar";
+
+const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
+function isImageUrl(url: string) {
+  try { return IMAGE_EXTS.test(new URL(url, "http://x").pathname); } catch { return false; }
+}
 
 export function WorkerProjectDetail() {
   const { id } = useParams();
@@ -98,6 +106,9 @@ function ProductView({ project, onClaim, claiming }: { project: any; onClaim: ()
               {project.deliverables && <InfoRow label="Deliverables" value={project.deliverables} />}
               {project.sizeRequirements && <InfoRow label="Size" value={project.sizeRequirements} />}
             </div>
+            {project.milestones?.length > 0 && (
+              <MilestoneList milestones={project.milestones} />
+            )}
             <Button size="lg" className="w-full h-12 text-base font-medium rounded-xl" onClick={onClaim} disabled={claiming} data-testid="button-claim-sidebar">
               {claiming ? "Claiming…" : "Claim Project"}
             </Button>
@@ -221,8 +232,8 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")} icon={<MessageSquare className="w-3.5 h-3.5" />} label="Revisions" />
       </div>
 
-      {/* Tab content */}
-      {tab === "brief" ? (
+      {/* Brief tab */}
+      {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-4xl mx-auto px-6 py-8">
             <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10">
@@ -230,10 +241,11 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
               <div className="space-y-6">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
-                  <InfoBlock label="Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+                  <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
                   {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
                   {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
                 </div>
+                {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
                 {project.description && <TextBlock label="Description" value={project.description} />}
                 {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}
                 {project.resources && <TextBlock label="Resources" value={project.resources} />}
@@ -241,9 +253,11 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
             </div>
           </div>
         </div>
-      ) : (
+      )}
+
+      {/* Timeline tab */}
+      {tab === "timeline" && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Scrollable timeline */}
           <div className="flex-1 overflow-y-auto">
             <div className="max-w-2xl mx-auto px-6 py-8">
               <RevisionTimeline
@@ -254,7 +268,6 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
               />
             </div>
           </div>
-          {/* Compose */}
           {canCompose && (
             <ComposeBar
               mode="worker"
@@ -284,35 +297,29 @@ export function RevisionTimeline({
   bottomRef: React.RefObject<HTMLDivElement | null>;
   viewerRole?: "worker" | "admin";
 }) {
-  // Group messages into revision rounds
-  // A new round starts after each revision_request (admin asks for changes)
-  // Round 0 = initial work, Round 1 = first revision, etc.
-  const rounds: { label: string; messages: any[] }[] = [];
-  let currentRound: any[] = [];
-  let revisionCount = 0;
+  // Split messages into rounds separated by revision_request boundaries
+  // Each round: [ ...messages up to and including a revision_request ]
+  // Last round: remaining messages after the last revision_request (or all if none)
+  type Round = { revisionRequestContent?: string; messages: any[] };
+  const rounds: Round[] = [];
+  let currentMessages: any[] = [];
 
   for (const msg of messages) {
-    currentRound.push(msg);
+    currentMessages.push(msg);
     if (msg.type === "revision_request") {
-      rounds.push({
-        label: revisionCount === 0 ? "Initial Submission" : `Revision ${revisionCount}`,
-        messages: currentRound,
-      });
-      currentRound = [];
-      revisionCount++;
+      rounds.push({ revisionRequestContent: msg.content, messages: currentMessages });
+      currentMessages = [];
     }
   }
-  // Remaining messages (current in-progress round)
-  if (currentRound.length > 0 || rounds.length === 0) {
-    rounds.push({
-      label: rounds.length === 0 ? "Round 1" : `Revision ${revisionCount}`,
-      messages: currentRound,
-    });
-  }
+  // Active (in-progress) round
+  rounds.push({ messages: currentMessages });
+
+  // For labeling: rounds[0] = Initial Work, rounds[1] = Revision 1, etc.
+  // But the final open round shows what the current task is.
 
   return (
     <div className="space-y-0">
-      {/* Project start anchor */}
+      {/* Project claimed anchor */}
       <div className="flex gap-4 pb-6 relative">
         <div className="absolute left-[19px] top-10 bottom-0 w-px bg-border" />
         <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-border z-10">
@@ -331,51 +338,74 @@ export function RevisionTimeline({
           {[1, 2].map((i) => <div key={i} className="h-16 rounded-2xl bg-zinc-900 animate-pulse" />)}
         </div>
       ) : (
-        <>
-          {rounds.map((round, rIdx) => (
-            <div key={rIdx} className="relative">
-              {/* Round separator (not for first round if it has no heading) */}
+        rounds.map((round, rIdx) => {
+          const isActive = rIdx === rounds.length - 1;
+          const roundNumber = rIdx + 1;
+          // Label the current active round
+          const roundLabel = rIdx === 0
+            ? "Initial Submission"
+            : `Revision ${rIdx}`;
+          const prevRevisionContent = rIdx > 0 ? rounds[rIdx - 1].revisionRequestContent : null;
+
+          return (
+            <div key={rIdx}>
+              {/* Round section header — shown for every round after the first, or always if there are multiple */}
               {(rounds.length > 1 || rIdx > 0) && (
-                <div className="flex items-center gap-3 py-4 relative">
+                <div className="flex items-start gap-3 py-4 relative">
                   <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border" />
-                  <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-background border-2 border-border z-10">
-                    <span className="text-[11px] font-bold text-muted-foreground">{rIdx + 1}</span>
+                  <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-background border-2 border-border z-10 shrink-0">
+                    <span className="text-[11px] font-bold text-muted-foreground">{roundNumber}</span>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{round.label}</p>
+                  <div className="flex-1 min-w-0 pt-1">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      {roundLabel}
+                    </p>
+                    {/* Show what was requested in the previous revision */}
+                    {prevRevisionContent && (
+                      <div className="mt-2 bg-orange-950/20 border border-orange-900/30 rounded-xl px-3 py-2">
+                        <p className="text-[10px] font-semibold text-orange-400/80 uppercase tracking-wider mb-1">Changes requested</p>
+                        <p className="text-[12px] text-orange-200/70 leading-relaxed line-clamp-3">{prevRevisionContent}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
 
               {/* Messages in this round */}
               {round.messages.map((msg, mIdx) => {
+                const isLast = isActive && mIdx === round.messages.length - 1;
                 const isOwn = viewerRole === "worker" ? msg.senderRole === "worker" : msg.senderRole === "admin";
-                const isLast = rIdx === rounds.length - 1 && mIdx === round.messages.length - 1;
+                // Skip the revision_request message itself since it's shown as the next round header
+                if (msg.type === "revision_request" && !isActive) return null;
                 return (
                   <MessageEntry
                     key={msg.id}
                     msg={msg}
                     isOwn={isOwn}
                     viewerRole={viewerRole}
-                    showLine={!(isLast && messages.length > 0)}
+                    showLine={!isLast}
                   />
                 );
               })}
 
-              {round.messages.length === 0 && (
+              {/* Empty active round prompt */}
+              {isActive && round.messages.filter((m: any) => m.type !== "revision_request").length === 0 && (
                 <div className="flex gap-4 pb-6 relative">
-                  <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border" />
                   <div className="flex-shrink-0 w-10 h-10" />
                   <div className="flex-1 pt-3">
                     <p className="text-[12px] text-muted-foreground italic">
-                      {viewerRole === "worker" ? "Your turn to submit revised work." : "Waiting for worker to submit."}
+                      {viewerRole === "worker"
+                        ? rIdx === 0
+                          ? "Submit your initial work using the Submit button below."
+                          : "Address the changes above and submit your revised work."
+                        : "Waiting for the worker to submit work."}
                     </p>
                   </div>
                 </div>
               )}
             </div>
-          ))}
-        </>
+          );
+        })
       )}
 
       <div ref={bottomRef} />
@@ -396,19 +426,22 @@ function MessageEntry({
 }) {
   const isSubmission = msg.type === "submission";
   const isRevRequest = msg.type === "revision_request";
+  const isSystem = msg.senderId === "system";
 
   const icon = isSubmission ? (
     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
   ) : isRevRequest ? (
     <AlertCircle className="w-4 h-4 text-orange-400" />
   ) : (
-    <div className={`w-2.5 h-2.5 rounded-full ${isOwn ? "bg-blue-400" : "bg-zinc-400"}`} />
+    <div className={`w-2.5 h-2.5 rounded-full ${isSystem ? "bg-zinc-500" : isOwn ? "bg-blue-400" : "bg-zinc-400"}`} />
   );
 
   const label = isSubmission
     ? "Work Submitted"
     : isRevRequest
     ? "Revision Requested"
+    : isSystem
+    ? "ZedEngine"
     : isOwn
     ? "You"
     : viewerRole === "worker"
@@ -419,9 +452,14 @@ function MessageEntry({
     ? "bg-emerald-950/40 border border-emerald-900/30"
     : isRevRequest
     ? "bg-orange-950/30 border border-orange-900/30"
+    : isSystem
+    ? "bg-zinc-900/60 border border-zinc-800"
     : isOwn
     ? "bg-blue-950/40 border border-blue-900/30"
     : "bg-zinc-900";
+
+  const fileUrl = msg.fileUrl;
+  const isImage = fileUrl && isImageUrl(fileUrl);
 
   return (
     <div className="flex gap-4 pb-6 relative">
@@ -439,13 +477,45 @@ function MessageEntry({
         <div className={`rounded-2xl p-4 ${bubbleClass}`}>
           {isSubmission && <p className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider mb-2">Submission</p>}
           {isRevRequest && <p className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider mb-2">Revision Request</p>}
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
-          {msg.fileUrl && (
-            <a href={msg.fileUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 transition-colors">
+          {msg.content && <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>}
+          {isImage ? (
+            <a href={fileUrl} target="_blank" rel="noreferrer" className="mt-3 block">
+              <img
+                src={fileUrl}
+                alt={msg.fileName ?? "Attachment"}
+                className="max-h-64 rounded-xl object-cover border border-border hover:opacity-90 transition-opacity"
+              />
+            </a>
+          ) : fileUrl ? (
+            <a href={fileUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 transition-colors">
               <Paperclip className="w-3 h-3" />{msg.fileName || "Attachment"}
             </a>
-          )}
+          ) : null}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─── Milestone list ────────────────────────────────────────────────────── */
+
+function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueDate: string }> }) {
+  return (
+    <div className="border border-border rounded-2xl overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-zinc-900/60">
+        <Flag className="w-3.5 h-3.5 text-muted-foreground" />
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Milestones</p>
+      </div>
+      <div className="divide-y divide-border">
+        {milestones.map((m, i) => (
+          <div key={i} className="flex items-center justify-between gap-3 px-4 py-3">
+            <p className="text-[13px]">{m.title}</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground shrink-0">
+              <CalendarDays className="w-3 h-3" />
+              {new Date(m.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );

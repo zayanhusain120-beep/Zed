@@ -18,6 +18,8 @@ tags:
     description: Thread message operations
   - name: users
     description: User operations
+  - name: upload
+    description: File upload operations
 
 paths:
   /healthz:
@@ -307,9 +309,18 @@ components:
       required:
         - status
 
+    Milestone:
+      type: object
+      required: [title, dueDate]
+      properties:
+        title:
+          type: string
+        dueDate:
+          type: string
+
     Project:
       type: object
-      required: [id, title, price, deadline, status, createdAt]
+      required: [id, title, price, deadline, status, createdAt, milestones]
       properties:
         id:
           type: integer
@@ -338,6 +349,10 @@ components:
           type: array
           items:
             type: string
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/Milestone"
         claimedBy:
           type: ["string", "null"]
         claimedByName:
@@ -374,6 +389,10 @@ components:
           type: array
           items:
             type: string
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/Milestone"
 
     ProjectUpdate:
       type: object
@@ -403,6 +422,10 @@ components:
           type: array
           items:
             type: string
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/Milestone"
 
     Message:
       type: object

@@ -23,7 +23,12 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X } from "lucide-react";
+import { ArrowLeft, Plus, X, Flag } from "lucide-react";
+
+const milestoneSchema = z.object({
+  title: z.string().min(1, "Title required"),
+  dueDate: z.string().min(1, "Due date required"),
+});
 
 const formSchema = z.object({
   title: z.string().min(1, "Title is required"),
@@ -36,6 +41,7 @@ const formSchema = z.object({
   deadline: z.string().min(1, "Deadline is required"),
   coverImage: z.string().optional(),
   referenceImages: z.array(z.object({ url: z.string() })).optional(),
+  milestones: z.array(milestoneSchema).optional(),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -68,12 +74,18 @@ export function AdminProjectForm() {
       deadline: new Date().toISOString().split("T")[0],
       coverImage: "",
       referenceImages: [],
+      milestones: [],
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields: refFields, append: appendRef, remove: removeRef } = useFieldArray({
     control: form.control,
     name: "referenceImages",
+  });
+
+  const { fields: msFields, append: appendMs, remove: removeMs } = useFieldArray({
+    control: form.control,
+    name: "milestones",
   });
 
   useEffect(() => {
@@ -89,6 +101,10 @@ export function AdminProjectForm() {
         deadline: new Date(project.deadline).toISOString().split("T")[0],
         coverImage: project.coverImage || "",
         referenceImages: project.referenceImages?.map((url) => ({ url })) || [],
+        milestones: (project.milestones ?? []).map((m: any) => ({
+          title: m.title,
+          dueDate: m.dueDate,
+        })),
       });
     }
   }, [isEditing, project, form]);
@@ -97,6 +113,7 @@ export function AdminProjectForm() {
     const payload = {
       ...values,
       referenceImages: values.referenceImages?.map((f) => f.url).filter(Boolean) || [],
+      milestones: values.milestones?.filter((m) => m.title && m.dueDate) || [],
     };
 
     if (isEditing) {
@@ -187,7 +204,7 @@ export function AdminProjectForm() {
                   name="deadline"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Deadline</FormLabel>
+                      <FormLabel>Final Deadline</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} data-testid="input-deadline" className="rounded-xl" />
                       </FormControl>
@@ -204,16 +221,72 @@ export function AdminProjectForm() {
                   <FormItem>
                     <FormLabel>Short Description</FormLabel>
                     <FormControl>
-                      <Textarea
-                        {...field}
-                        className="h-20 rounded-xl"
-                        data-testid="input-description"
-                      />
+                      <Textarea {...field} className="h-20 rounded-xl" data-testid="input-description" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+            </Section>
+
+            {/* Milestones */}
+            <Section title="Milestones">
+              <p className="text-[12px] text-muted-foreground -mt-2">
+                Break deliverables into dated checkpoints. Workers see these on claim.
+              </p>
+              <div className="space-y-3">
+                {msFields.map((field, index) => (
+                  <div key={field.id} className="grid grid-cols-[1fr_160px_auto] gap-2 items-start">
+                    <FormField
+                      control={form.control}
+                      name={`milestones.${index}.title`}
+                      render={({ field }) => (
+                        <FormItem>
+                          {index === 0 && <FormLabel className="text-[11px]">Milestone</FormLabel>}
+                          <FormControl>
+                            <Input {...field} placeholder="e.g. Block-out mesh" className="rounded-xl" data-testid={`input-ms-title-${index}`} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <FormField
+                      control={form.control}
+                      name={`milestones.${index}.dueDate`}
+                      render={({ field }) => (
+                        <FormItem>
+                          {index === 0 && <FormLabel className="text-[11px]">Due Date</FormLabel>}
+                          <FormControl>
+                            <Input type="date" {...field} className="rounded-xl" data-testid={`input-ms-date-${index}`} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className={`shrink-0 rounded-xl ${index === 0 ? "mt-6" : ""}`}
+                      onClick={() => removeMs(index)}
+                    >
+                      <X className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+                {msFields.length === 0 && (
+                  <p className="text-sm text-muted-foreground">No milestones added.</p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="rounded-xl gap-1.5 h-8 mt-1"
+                onClick={() => appendMs({ title: "", dueDate: new Date().toISOString().split("T")[0] })}
+              >
+                <Flag className="w-3.5 h-3.5" />Add Milestone
+              </Button>
             </Section>
 
             {/* Requirements */}
@@ -225,11 +298,7 @@ export function AdminProjectForm() {
                   <FormItem>
                     <FormLabel>Detailed Instructions</FormLabel>
                     <FormControl>
-                      <Textarea
-                        {...field}
-                        className="h-36 font-mono text-sm rounded-xl"
-                        data-testid="input-instructions"
-                      />
+                      <Textarea {...field} className="h-36 font-mono text-sm rounded-xl" data-testid="input-instructions" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -304,14 +373,13 @@ export function AdminProjectForm() {
                     variant="outline"
                     size="sm"
                     className="rounded-xl gap-1.5 h-8"
-                    onClick={() => append({ url: "" })}
+                    onClick={() => appendRef({ url: "" })}
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    Add Image
+                    <Plus className="w-3.5 h-3.5" />Add Image
                   </Button>
                 </div>
                 <div className="space-y-2">
-                  {fields.map((field, index) => (
+                  {refFields.map((field, index) => (
                     <div key={field.id} className="flex gap-2">
                       <FormField
                         control={form.control}
@@ -334,13 +402,13 @@ export function AdminProjectForm() {
                         variant="ghost"
                         size="icon"
                         className="shrink-0 rounded-xl"
-                        onClick={() => remove(index)}
+                        onClick={() => removeRef(index)}
                       >
                         <X className="w-4 h-4" />
                       </Button>
                     </div>
                   ))}
-                  {fields.length === 0 && (
+                  {refFields.length === 0 && (
                     <p className="text-sm text-muted-foreground">No reference images added.</p>
                   )}
                 </div>

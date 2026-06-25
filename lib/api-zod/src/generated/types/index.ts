@@ -15,6 +15,7 @@ export * from './messageInput';
 export * from './messageInputType';
 export * from './messageSenderRole';
 export * from './messageType';
+export * from './milestone';
 export * from './project';
 export * from './projectInput';
 export * from './projectStatus';

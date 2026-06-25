@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and } from "drizzle-orm";
-import { db, projectsTable } from "@workspace/db";
+import { db, projectsTable, messagesTable } from "@workspace/db";
 import {
   ListProjectsQueryParams,
   ListProjectsResponse,
@@ -46,9 +46,32 @@ function serializeProject(p: typeof projectsTable.$inferSelect) {
     ...p,
     price: parseFloat(p.price as unknown as string),
     referenceImages: p.referenceImages ?? [],
+    milestones: (p.milestones as any[]) ?? [],
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt?.toISOString() ?? null,
   };
+}
+
+function buildClaimMessage(project: typeof projectsTable.$inferSelect): string {
+  const milestones = (project.milestones as any[]) ?? [];
+  const deadline = new Date(project.deadline).toLocaleDateString("en-US", {
+    month: "long", day: "numeric", year: "numeric",
+  });
+
+  let msg = `👋 Project claimed! Here's a quick summary:\n\n📅 Final deadline: ${deadline}`;
+
+  if (milestones.length > 0) {
+    msg += "\n\n🎯 Milestones:\n";
+    for (const m of milestones) {
+      const due = new Date(m.dueDate).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric",
+      });
+      msg += `  • ${m.title} — due ${due}\n`;
+    }
+  }
+
+  msg += "\n\nPlease submit your work using the Submit button when each milestone is ready. Good luck!";
+  return msg;
 }
 
 router.get("/projects", requireRole, async (req: any, res): Promise<void> => {
@@ -92,6 +115,7 @@ router.post("/projects", requireRole, async (req: any, res): Promise<void> => {
       ...parsed.data,
       price: String(parsed.data.price),
       referenceImages: parsed.data.referenceImages ?? [],
+      milestones: (parsed.data.milestones ?? []) as any,
       status: "available",
     })
     .returning();
@@ -142,6 +166,9 @@ router.patch("/projects/:id", requireRole, async (req: any, res): Promise<void> 
   const updateData: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.price !== undefined) {
     updateData.price = String(parsed.data.price);
+  }
+  if (parsed.data.milestones !== undefined) {
+    updateData.milestones = parsed.data.milestones;
   }
 
   const [project] = await db
@@ -200,13 +227,19 @@ router.post("/projects/:id/claim", requireRole, async (req: any, res): Promise<v
 
   const [project] = await db
     .update(projectsTable)
-    .set({
-      claimedBy: "worker",
-      claimedByName: "Worker",
-      status: "claimed",
-    })
+    .set({ claimedBy: "worker", claimedByName: "Worker", status: "claimed" })
     .where(eq(projectsTable.id, params.data.id))
     .returning();
+
+  // Auto-post a welcome/milestone reminder message
+  await db.insert(messagesTable).values({
+    projectId: params.data.id,
+    senderId: "system",
+    senderName: "ZedEngine",
+    senderRole: "admin",
+    content: buildClaimMessage(existing),
+    type: "text",
+  });
 
   res.json(ClaimProjectResponse.parse(serializeProject(project)));
 });

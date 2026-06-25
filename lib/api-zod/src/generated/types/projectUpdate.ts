@@ -5,6 +5,7 @@
  * ZedEngine API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { Milestone } from './milestone';
 import type { ProjectUpdateStatus } from './projectUpdateStatus';
 
 export interface ProjectUpdate {
@@ -19,4 +20,5 @@ export interface ProjectUpdate {
   status?: ProjectUpdateStatus;
   coverImage?: string;
   referenceImages?: string[];
+  milestones?: Milestone[];
 }

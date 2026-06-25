@@ -17,20 +17,17 @@ import { Badge } from "@/components/ui/badge";
 import { useRef, useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import {
-  ArrowLeft,
-  CheckCircle2,
-  DollarSign,
-  AlertCircle,
-  Trash2,
-  Edit,
-  FileText,
-  MessageSquare,
+  ArrowLeft, CheckCircle2, DollarSign, AlertCircle,
+  Trash2, Edit, FileText, MessageSquare, Flag, CalendarDays,
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
 import { ComposeBar } from "@/components/compose-bar";
 import { RevisionTimeline } from "@/pages/worker-project-detail";
 
-/* ─── Whose-turn helpers ────────────────────────────────────────────────── */
+const STATUS_DOT: Record<string, string> = {
+  available: "bg-zinc-600", claimed: "bg-blue-400", submitted: "bg-amber-400",
+  revision: "bg-orange-400", approved: "bg-emerald-400", paid: "bg-zinc-500",
+};
 
 function getTurnBadge(status: string): { label: string; color: string; dot: string } | null {
   switch (status) {
@@ -42,17 +39,6 @@ function getTurnBadge(status: string): { label: string; color: string; dot: stri
     default: return null;
   }
 }
-
-const STATUS_DOT: Record<string, string> = {
-  available: "bg-zinc-600",
-  claimed: "bg-blue-400",
-  submitted: "bg-amber-400",
-  revision: "bg-orange-400",
-  approved: "bg-emerald-400",
-  paid: "bg-zinc-500",
-};
-
-/* ─── Main component ────────────────────────────────────────────────────── */
 
 type Tab = "brief" | "timeline";
 
@@ -135,7 +121,6 @@ export function AdminProjectDetail() {
   };
 
   const handleRequestRevision = (content: string) => {
-    // Send revision_request message, then update status to revision
     createMessage.mutate(
       { id: projectId, data: { content, type: "revision_request" } },
       {
@@ -150,7 +135,6 @@ export function AdminProjectDetail() {
 
   const turn = getTurnBadge(project.status);
   const canCompose = project.status !== "available" && project.status !== "paid";
-
   const allImages = [
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
@@ -165,7 +149,6 @@ export function AdminProjectDetail() {
             <ArrowLeft className="w-4 h-4" />
           </button>
         </Link>
-
         <div className="flex-1 min-w-0">
           <p className="text-[13px] font-semibold truncate">{project.title}</p>
           {turn && (
@@ -175,43 +158,24 @@ export function AdminProjectDetail() {
             </div>
           )}
         </div>
-
-        {/* Primary action buttons */}
         {project.status === "submitted" && (
-          <Button
-            size="sm"
-            className="rounded-xl h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs"
-            onClick={handleApprove}
-            disabled={approveMutation.isPending}
-            data-testid="button-approve"
-          >
+          <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs shrink-0"
+            onClick={handleApprove} disabled={approveMutation.isPending} data-testid="button-approve">
             <CheckCircle2 className="w-3.5 h-3.5" />Approve
           </Button>
         )}
         {project.status === "approved" && (
-          <Button
-            size="sm"
-            className="rounded-xl h-8 gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs"
-            onClick={handleMarkPaid}
-            disabled={paidMutation.isPending}
-            data-testid="button-mark-paid"
-          >
+          <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs shrink-0"
+            onClick={handleMarkPaid} disabled={paidMutation.isPending} data-testid="button-mark-paid">
             <DollarSign className="w-3.5 h-3.5" />Mark Paid
           </Button>
         )}
-
-        {/* Edit / Delete */}
         <div className="flex items-center gap-0.5 shrink-0">
           <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground" data-testid="button-edit">
             <Link href={`/admin/projects/${projectId}/edit`}><Edit className="w-3.5 h-3.5" /></Link>
           </Button>
-          <Button
-            variant="ghost" size="sm"
-            className="h-8 px-2 text-destructive/50 hover:text-destructive"
-            onClick={handleDelete}
-            disabled={deleteMutation.isPending}
-            data-testid="button-delete-project"
-          >
+          <Button variant="ghost" size="sm" className="h-8 px-2 text-destructive/50 hover:text-destructive"
+            onClick={handleDelete} disabled={deleteMutation.isPending} data-testid="button-delete-project">
             <Trash2 className="w-3.5 h-3.5" />
           </Button>
         </div>
@@ -236,11 +200,12 @@ export function AdminProjectDetail() {
                     <Badge variant="outline" className="text-[10px] uppercase font-semibold tracking-wide">{project.status}</Badge>
                   </div>
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
-                  <InfoBlock label="Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+                  <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
                   {project.claimedByName && <InfoBlock label="Assigned to" value={project.claimedByName} />}
                   {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
                   {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
                 </div>
+                {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
                 {project.description && <TextBlock label="Description" value={project.description} />}
                 {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}
                 {project.resources && <TextBlock label="Resources" value={project.resources} />}
@@ -277,16 +242,37 @@ export function AdminProjectDetail() {
   );
 }
 
-/* ─── Shared primitives ─────────────────────────────────────────────────── */
+/* ─── Milestone list ────────────────────────────────────────────────────── */
+
+function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueDate: string }> }) {
+  return (
+    <div className="border border-border rounded-2xl overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-zinc-900/60">
+        <Flag className="w-3.5 h-3.5 text-muted-foreground" />
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Milestones</p>
+      </div>
+      <div className="divide-y divide-border">
+        {milestones.map((m, i) => (
+          <div key={i} className="flex items-center justify-between gap-3 px-4 py-3">
+            <p className="text-[13px]">{m.title}</p>
+            <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground shrink-0">
+              <CalendarDays className="w-3 h-3" />
+              {new Date(m.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ─── Primitives ────────────────────────────────────────────────────────── */
 
 function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
   return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-1.5 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors ${
-        active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-      }`}
-    >
+    <button onClick={onClick} className={`flex items-center gap-1.5 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors ${
+      active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+    }`}>
       {icon}{label}
     </button>
   );

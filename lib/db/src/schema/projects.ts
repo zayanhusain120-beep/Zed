@@ -1,6 +1,8 @@
-import { pgTable, text, serial, timestamp, numeric, date } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, numeric, date, json } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+
+export type Milestone = { title: string; dueDate: string };
 
 export const projectsTable = pgTable("projects", {
   id: serial("id").primaryKey(),
@@ -15,6 +17,7 @@ export const projectsTable = pgTable("projects", {
   status: text("status").notNull().default("available"),
   coverImage: text("cover_image"),
   referenceImages: text("reference_images").array().notNull().default([]),
+  milestones: json("milestones").$type<Milestone[]>().notNull().default([]),
   claimedBy: text("claimed_by"),
   claimedByName: text("claimed_by_name"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

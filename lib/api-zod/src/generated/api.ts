@@ -37,6 +37,10 @@ export const ListProjectsResponseItem = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -61,7 +65,11 @@ export const CreateProjectBody = zod.object({
   "price": zod.number(),
   "deadline": zod.string(),
   "coverImage": zod.string().optional(),
-  "referenceImages": zod.array(zod.string()).optional()
+  "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})).optional()
 })
 
 export const CreateProjectResponse = zod.object({
@@ -77,6 +85,10 @@ export const CreateProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -104,6 +116,10 @@ export const GetProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -129,7 +145,11 @@ export const UpdateProjectBody = zod.object({
   "deadline": zod.string().optional(),
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']).optional(),
   "coverImage": zod.string().optional(),
-  "referenceImages": zod.array(zod.string()).optional()
+  "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})).optional()
 })
 
 export const UpdateProjectResponse = zod.object({
@@ -145,6 +165,10 @@ export const UpdateProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -182,6 +206,10 @@ export const ClaimProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -209,6 +237,10 @@ export const UnclaimProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -236,6 +268,10 @@ export const ApproveProjectResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),
@@ -263,6 +299,10 @@ export const MarkProjectPaidResponse = zod.object({
   "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
   "createdAt": zod.string(),

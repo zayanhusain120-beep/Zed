@@ -9,6 +9,11 @@ export interface HealthStatus {
   status: string;
 }
 
+export interface Milestone {
+  title: string;
+  dueDate: string;
+}
+
 export type ProjectStatus = typeof ProjectStatus[keyof typeof ProjectStatus];
 
 
@@ -40,6 +45,7 @@ export interface Project {
   /** @nullable */
   coverImage?: string | null;
   referenceImages?: string[];
+  milestones: Milestone[];
   /** @nullable */
   claimedBy?: string | null;
   /** @nullable */
@@ -61,6 +67,7 @@ export interface ProjectInput {
   deadline: string;
   coverImage?: string;
   referenceImages?: string[];
+  milestones?: Milestone[];
 }
 
 export type ProjectUpdateStatus = typeof ProjectUpdateStatus[keyof typeof ProjectUpdateStatus];
@@ -87,6 +94,7 @@ export interface ProjectUpdate {
   status?: ProjectUpdateStatus;
   coverImage?: string;
   referenceImages?: string[];
+  milestones?: Milestone[];
 }
 
 export type MessageSenderRole = typeof MessageSenderRole[keyof typeof MessageSenderRole];

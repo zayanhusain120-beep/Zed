@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useListProjects } from "@workspace/api-client-react";
-import { Grid3X3, LogOut, PanelLeft, Circle } from "lucide-react";
+import { Grid3X3, LogOut, PanelLeft, AlertTriangle, Clock, CheckCircle2, Send } from "lucide-react";
 import { getListProjectsQueryKey } from "@workspace/api-client-react";
 
 const MY_PROJECTS_PARAMS = { claimedBy: "worker" } as const;
@@ -11,14 +11,40 @@ function signOut() {
   window.dispatchEvent(new Event("zedengine_role_change"));
 }
 
-const STATUS_COLOR: Record<string, string> = {
-  available: "text-zinc-500",
-  claimed: "text-blue-400",
-  submitted: "text-amber-400",
-  revision: "text-orange-400",
-  approved: "text-emerald-400",
-  paid: "text-emerald-400",
-};
+/* Status → display info */
+type StatusInfo = { label: string; icon: React.ReactNode; order: number };
+
+function getStatusInfo(status: string): StatusInfo {
+  switch (status) {
+    case "revision":
+      return {
+        label: "Returned — Action Needed",
+        icon: <AlertTriangle className="w-3 h-3 text-orange-400" />,
+        order: 0,
+      };
+    case "submitted":
+      return {
+        label: "Submitted for Review",
+        icon: <Send className="w-3 h-3 text-amber-400" />,
+        order: 1,
+      };
+    case "claimed":
+      return {
+        label: "In Progress",
+        icon: <Clock className="w-3 h-3 text-blue-400" />,
+        order: 2,
+      };
+    case "approved":
+    case "paid":
+      return {
+        label: "Approved & Closed",
+        icon: <CheckCircle2 className="w-3 h-3 text-emerald-400" />,
+        order: 3,
+      };
+    default:
+      return { label: status, icon: null, order: 99 };
+  }
+}
 
 export function WorkerLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => {
@@ -43,6 +69,11 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
   };
 
   const isActive = (href: string) => location === href || location.startsWith(href + "/");
+
+  // Sort projects: revision → submitted → claimed → approved/paid
+  const sortedProjects = [...(myProjects ?? [])].sort((a, b) => {
+    return getStatusInfo(a.status).order - getStatusInfo(b.status).order;
+  });
 
   return (
     <div className="flex h-screen overflow-hidden bg-background">
@@ -71,16 +102,23 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
         {/* Nav */}
         <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3">
           {/* Browse */}
-          <NavRow
-            href="/dashboard"
-            icon={<Grid3X3 className="w-4 h-4 shrink-0" />}
-            label="Browse Projects"
-            collapsed={collapsed}
-            active={location === "/dashboard"}
-          />
+          <div className="px-2">
+            <Link href="/dashboard">
+              <div
+                className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-[13px] ${
+                  location === "/dashboard"
+                    ? "bg-secondary text-foreground"
+                    : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+                } ${collapsed ? "justify-center" : ""}`}
+              >
+                <Grid3X3 className="w-4 h-4 shrink-0" />
+                {!collapsed && <span>Browse Projects</span>}
+              </div>
+            </Link>
+          </div>
 
           {/* My Projects */}
-          {myProjects && myProjects.length > 0 && (
+          {sortedProjects.length > 0 && (
             <div className="mt-4">
               {!collapsed && (
                 <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-muted-foreground px-4 mb-2">
@@ -88,24 +126,39 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
                 </p>
               )}
               <div className="space-y-0.5 px-2">
-                {myProjects.map((p) => (
-                  <Link key={p.id} href={`/projects/${p.id}`}>
-                    <div
-                      className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-sm ${
-                        isActive(`/projects/${p.id}`)
-                          ? "bg-secondary text-foreground"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                      }`}
-                    >
-                      <Circle
-                        className={`w-2.5 h-2.5 shrink-0 fill-current ${STATUS_COLOR[p.status] ?? "text-zinc-500"}`}
-                      />
-                      {!collapsed && (
-                        <span className="truncate text-[13px]">{p.title}</span>
-                      )}
-                    </div>
-                  </Link>
-                ))}
+                {sortedProjects.map((p) => {
+                  const info = getStatusInfo(p.status);
+                  const active = isActive(`/projects/${p.id}`);
+                  return (
+                    <Link key={p.id} href={`/projects/${p.id}`}>
+                      <div
+                        className={`flex items-start gap-2.5 px-2 py-2.5 rounded-lg cursor-pointer transition-colors ${
+                          active
+                            ? "bg-secondary text-foreground"
+                            : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+                        }`}
+                      >
+                        <span className="shrink-0 mt-0.5">{info.icon}</span>
+                        {!collapsed && (
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[13px] truncate leading-tight">{p.title}</p>
+                            <p className={`text-[10px] truncate mt-0.5 leading-tight ${
+                              p.status === "revision"
+                                ? "text-orange-400/80"
+                                : p.status === "submitted"
+                                ? "text-amber-400/80"
+                                : p.status === "approved" || p.status === "paid"
+                                ? "text-emerald-400/70"
+                                : "text-muted-foreground/70"
+                            }`}>
+                              {info.label}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -129,37 +182,6 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
 
       {/* Content */}
       <main className="flex-1 overflow-y-auto min-w-0">{children}</main>
-    </div>
-  );
-}
-
-function NavRow({
-  href,
-  icon,
-  label,
-  collapsed,
-  active,
-}: {
-  href: string;
-  icon: React.ReactNode;
-  label: string;
-  collapsed: boolean;
-  active: boolean;
-}) {
-  return (
-    <div className="px-2">
-      <Link href={href}>
-        <div
-          className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-[13px] ${
-            active
-              ? "bg-secondary text-foreground"
-              : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-          } ${collapsed ? "justify-center" : ""}`}
-        >
-          {icon}
-          {!collapsed && <span>{label}</span>}
-        </div>
-      </Link>
     </div>
   );
 }
