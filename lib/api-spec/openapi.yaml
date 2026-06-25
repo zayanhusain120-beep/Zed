@@ -16,10 +16,12 @@ tags:
     description: Project claim operations
   - name: messages
     description: Thread message operations
+  - name: submissions
+    description: Submission operations
+  - name: revisions
+    description: Revision request operations
   - name: users
     description: User operations
-  - name: upload
-    description: File upload operations
 
 paths:
   /healthz:
@@ -45,7 +47,7 @@ paths:
           name: status
           schema:
             type: string
-            enum: [available, claimed, submitted, revision, approved, paid]
+            enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
         - in: query
           name: claimedBy
           schema:
@@ -176,7 +178,7 @@ paths:
     post:
       operationId: approveProject
       tags: [projects]
-      summary: Approve a submitted project (admin)
+      summary: Approve the latest submission (admin)
       parameters:
         - in: path
           name: id
@@ -186,6 +188,25 @@ paths:
       responses:
         "200":
           description: Project approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/{id}/complete:
+    post:
+      operationId: completeProject
+      tags: [projects]
+      summary: Mark a project as complete (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Project completed
           content:
             application/json:
               schema:
@@ -214,7 +235,7 @@ paths:
     get:
       operationId: listMessages
       tags: [messages]
-      summary: Get thread messages for a project
+      summary: Get chat messages for a project
       parameters:
         - in: path
           name: id
@@ -233,7 +254,7 @@ paths:
     post:
       operationId: createMessage
       tags: [messages]
-      summary: Post a message in the project thread
+      summary: Post a chat message in the project thread
       parameters:
         - in: path
           name: id
@@ -253,6 +274,119 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
+
+  /projects/{id}/submissions:
+    get:
+      operationId: listSubmissions
+      tags: [submissions]
+      summary: Get all submissions for a project (includes revision requests)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of submissions with their revision requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SubmissionWithRevisions"
+    post:
+      operationId: createSubmission
+      tags: [submissions]
+      summary: Submit a deliverable version (worker)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmissionInput"
+      responses:
+        "201":
+          description: Submission created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SubmissionWithRevisions"
+
+  /projects/{id}/revision-requests:
+    get:
+      operationId: listRevisionRequests
+      tags: [revisions]
+      summary: Get all revision requests for a project
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of revision requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RevisionRequest"
+    post:
+      operationId: createRevisionRequest
+      tags: [revisions]
+      summary: Request a revision on a submission (admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevisionRequestInput"
+      responses:
+        "201":
+          description: Revision request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevisionRequest"
+
+  /revision-requests/{id}:
+    patch:
+      operationId: updateRevisionRequest
+      tags: [revisions]
+      summary: Update a revision request status (worker)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RevisionRequestUpdate"
+      responses:
+        "200":
+          description: Updated revision request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RevisionRequest"
 
   /users/me:
     get:
@@ -342,7 +476,7 @@ components:
           type: string
         status:
           type: string
-          enum: [available, claimed, submitted, revision, approved, paid]
+          enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
         coverImage:
           type: ["string", "null"]
         referenceImages:
@@ -415,7 +549,7 @@ components:
           type: string
         status:
           type: string
-          enum: [available, claimed, submitted, revision, approved, paid]
+          enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
         coverImage:
           type: string
         referenceImages:
@@ -446,7 +580,7 @@ components:
           type: string
         type:
           type: string
-          enum: [text, file, revision_request, submission]
+          enum: [text, file]
         fileUrl:
           type: ["string", "null"]
         fileName:
@@ -456,17 +590,124 @@ components:
 
     MessageInput:
       type: object
-      required: [content, type]
+      required: [content]
       properties:
         content:
           type: string
-        type:
-          type: string
-          enum: [text, file, revision_request, submission]
         fileUrl:
           type: string
         fileName:
           type: string
+
+    SubmissionFile:
+      type: object
+      required: [url, name]
+      properties:
+        url:
+          type: string
+        name:
+          type: string
+
+    Submission:
+      type: object
+      required: [id, projectId, versionNumber, files, status, addressedRevisionIds, createdAt]
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        versionNumber:
+          type: integer
+        notes:
+          type: ["string", "null"]
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionFile"
+        status:
+          type: string
+          enum: [pending_review, revisions_requested, approved]
+        addressedRevisionIds:
+          type: array
+          items:
+            type: integer
+        createdAt:
+          type: string
+
+    SubmissionWithRevisions:
+      allOf:
+        - $ref: "#/components/schemas/Submission"
+        - type: object
+          required: [revisionRequests]
+          properties:
+            revisionRequests:
+              type: array
+              items:
+                $ref: "#/components/schemas/RevisionRequest"
+
+    SubmissionInput:
+      type: object
+      properties:
+        notes:
+          type: string
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/SubmissionFile"
+        addressedRevisionIds:
+          type: array
+          items:
+            type: integer
+
+    RevisionRequest:
+      type: object
+      required: [id, projectId, submissionId, revisionNumber, title, requestedChanges, priority, status, createdAt]
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        submissionId:
+          type: integer
+        revisionNumber:
+          type: integer
+        title:
+          type: string
+        requestedChanges:
+          type: string
+        priority:
+          type: string
+          enum: [low, normal, urgent]
+        dueDate:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [requested, in_progress, addressed]
+        createdAt:
+          type: string
+
+    RevisionRequestInput:
+      type: object
+      required: [submissionId, title, requestedChanges, priority]
+      properties:
+        submissionId:
+          type: integer
+        title:
+          type: string
+        requestedChanges:
+          type: string
+        priority:
+          type: string
+          enum: [low, normal, urgent]
+        dueDate:
+          type: string
+
+    RevisionRequestUpdate:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [requested, in_progress, addressed]
 
     User:
       type: object

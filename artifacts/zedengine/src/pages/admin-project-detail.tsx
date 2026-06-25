@@ -4,101 +4,122 @@ import {
   getGetProjectQueryKey,
   useUpdateProject,
   useApproveProject,
+  useCompleteProject,
   useMarkProjectPaid,
   useDeleteProject,
   useListMessages,
   getListMessagesQueryKey,
   useCreateMessage,
+  useListSubmissions,
+  getListSubmissionsQueryKey,
+  useCreateRevisionRequest,
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState, useRef, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useRef, useEffect, useState } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import {
-  ArrowLeft, CheckCircle2, DollarSign, AlertCircle,
-  Trash2, Edit, FileText, MessageSquare, Flag, CalendarDays,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import {
+  ArrowLeft, CheckCircle2, DollarSign, Trash2, Edit,
+  FileText, Activity, AlertCircle, Flag, CalendarDays,
+  Paperclip, Square,
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
-import { ComposeBar } from "@/components/compose-bar";
-import { RevisionTimeline } from "@/pages/worker-project-detail";
+import { ChatInput, AttachedFile } from "@/components/compose-bar";
+import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
 
-const STATUS_DOT: Record<string, string> = {
-  available: "bg-zinc-600", claimed: "bg-blue-400", submitted: "bg-amber-400",
-  revision: "bg-orange-400", approved: "bg-emerald-400", paid: "bg-zinc-500",
-};
+/* ──────────────────────────────────────────────────────────────────────── */
 
-function getTurnBadge(status: string): { label: string; color: string; dot: string } | null {
-  switch (status) {
-    case "submitted": return { label: "Awaiting your review", color: "text-amber-400", dot: "bg-amber-400" };
-    case "approved": return { label: "Ready to mark paid", color: "text-emerald-400", dot: "bg-emerald-400" };
-    case "claimed": return { label: "Waiting for worker", color: "text-blue-400", dot: "bg-blue-400" };
-    case "revision": return { label: "Worker revising", color: "text-orange-400", dot: "bg-orange-400" };
-    case "paid": return { label: "Completed", color: "text-zinc-500", dot: "bg-zinc-500" };
-    default: return null;
-  }
-}
-
-type Tab = "brief" | "timeline";
+type Tab = "brief" | "activity";
 
 export function AdminProjectDetail() {
   const { id } = useParams();
   const projectId = Number(id);
   const [, setLocation] = useLocation();
-  const [tab, setTab] = useState<Tab>("timeline");
+  const [tab, setTab] = useState<Tab>("activity");
+  const [showRevisionModal, setShowRevisionModal] = useState(false);
 
   const { data: project, isLoading } = useGetProject(projectId, {
     query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) },
   });
+  const { data: messages, isLoading: msgLoading } = useListMessages(projectId, {
+    query: { enabled: !!projectId, queryKey: getListMessagesQueryKey(projectId), refetchInterval: 8000 },
+  });
+  const { data: submissions, isLoading: subLoading } = useListSubmissions(projectId, {
+    query: { enabled: !!projectId, queryKey: getListSubmissionsQueryKey(projectId), refetchInterval: 8000 },
+  }) as { data: SubmissionWithRevisions[] | undefined; isLoading: boolean };
 
-  const updateMutation = useUpdateProject();
+  const createMessage = useCreateMessage();
+  const createRevision = useCreateRevisionRequest();
   const approveMutation = useApproveProject();
+  const completeMutation = useCompleteProject();
   const paidMutation = useMarkProjectPaid();
   const deleteMutation = useDeleteProject();
-  const createMessage = useCreateMessage();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  const { data: messages, isLoading: messagesLoading } = useListMessages(projectId, {
-    query: { enabled: !!projectId, queryKey: getListMessagesQueryKey(projectId), refetchInterval: 8000 },
-  });
-
   useEffect(() => {
-    if (tab === "timeline") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, tab]);
+    if (tab === "activity") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, submissions, tab]);
 
-  if (isLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-32">
-        <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
-      </div>
-    );
-  }
-  if (!project) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-32 text-muted-foreground text-sm">
-        Project not found.
-      </div>
-    );
-  }
+  if (isLoading) return <Spinner />;
+  if (!project) return <NotFound />;
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-    queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
     queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+  };
+
+  const handleSendMessage = (content: string, file?: AttachedFile) => {
+    createMessage.mutate(
+      { id: projectId, data: { content, fileUrl: file?.url, fileName: file?.name } },
+      { onSuccess: invalidate, onError: () => toast({ title: "Failed to send", variant: "destructive" }) },
+    );
+  };
+
+  const handleRequestRevision = (data: { submissionId: number; title: string; requestedChanges: string; priority: string; dueDate: string }) => {
+    createRevision.mutate(
+      { id: projectId, data: { ...data, priority: data.priority as "low" | "normal" | "urgent" } },
+      {
+        onSuccess: () => {
+          setShowRevisionModal(false);
+          invalidate();
+          toast({ title: "Revision request sent" });
+        },
+        onError: () => toast({ title: "Failed to send revision", variant: "destructive" }),
+      },
+    );
   };
 
   const handleApprove = () => {
     approveMutation.mutate({ id: projectId }, {
-      onSuccess: () => { toast({ title: "Work approved" }); invalidate(); },
+      onSuccess: () => { invalidate(); toast({ title: "Submission approved!" }); },
+    });
+  };
+
+  const handleComplete = () => {
+    completeMutation.mutate({ id: projectId }, {
+      onSuccess: () => { invalidate(); toast({ title: "Project marked complete" }); },
     });
   };
 
   const handleMarkPaid = () => {
     paidMutation.mutate({ id: projectId }, {
-      onSuccess: () => { toast({ title: "Marked as paid" }); invalidate(); },
+      onSuccess: () => { invalidate(); toast({ title: "Marked as paid" }); },
     });
   };
 
@@ -113,28 +134,14 @@ export function AdminProjectDetail() {
     });
   };
 
-  const handleSendText = (content: string, fileUrl?: string, fileName?: string) => {
-    createMessage.mutate(
-      { id: projectId, data: { content, type: "text", fileUrl, fileName } },
-      { onSuccess: invalidate, onError: () => toast({ title: "Failed to send", variant: "destructive" }) },
-    );
-  };
+  const latestSub = (submissions ?? [])[submissions ? submissions.length - 1 : -1];
+  const latestSubPending = latestSub?.status === "pending_review";
+  const canApprove = latestSubPending;
+  const canRequestRevision = !!(submissions && submissions.length > 0);
+  const canComplete = project.status === "approved";
+  const canMarkPaid = project.status === "complete" || project.status === "approved";
+  const canChat = !["available", "paid"].includes(project.status);
 
-  const handleRequestRevision = (content: string) => {
-    createMessage.mutate(
-      { id: projectId, data: { content, type: "revision_request" } },
-      {
-        onSuccess: () => {
-          updateMutation.mutate({ id: projectId, data: { status: "revision" } }, { onSuccess: invalidate });
-          invalidate();
-        },
-        onError: () => toast({ title: "Failed to send", variant: "destructive" }),
-      },
-    );
-  };
-
-  const turn = getTurnBadge(project.status);
-  const canCompose = project.status !== "available" && project.status !== "paid";
   const allImages = [
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
@@ -143,7 +150,7 @@ export function AdminProjectDetail() {
   return (
     <div className="h-full flex flex-col">
       {/* Sticky header */}
-      <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-3">
+      <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-2">
         <Link href="/admin">
           <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0">
             <ArrowLeft className="w-4 h-4" />
@@ -151,26 +158,32 @@ export function AdminProjectDetail() {
         </Link>
         <div className="flex-1 min-w-0">
           <p className="text-[13px] font-semibold truncate">{project.title}</p>
-          {turn && (
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${turn.dot}`} />
-              <p className={`text-[11px] ${turn.color}`}>{turn.label}</p>
-            </div>
-          )}
         </div>
-        {project.status === "submitted" && (
-          <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs shrink-0"
-            onClick={handleApprove} disabled={approveMutation.isPending} data-testid="button-approve">
-            <CheckCircle2 className="w-3.5 h-3.5" />Approve
-          </Button>
-        )}
-        {project.status === "approved" && (
-          <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs shrink-0"
-            onClick={handleMarkPaid} disabled={paidMutation.isPending} data-testid="button-mark-paid">
-            <DollarSign className="w-3.5 h-3.5" />Mark Paid
-          </Button>
-        )}
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {canApprove && (
+            <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs"
+              onClick={handleApprove} disabled={approveMutation.isPending} data-testid="button-approve">
+              <CheckCircle2 className="w-3.5 h-3.5" />Approve
+            </Button>
+          )}
+          {canRequestRevision && (
+            <Button size="sm" variant="outline" className="rounded-xl h-8 gap-1.5 border-orange-800/40 text-orange-400 hover:text-orange-300 hover:bg-orange-950/30 text-xs"
+              onClick={() => setShowRevisionModal(true)} data-testid="button-request-revision">
+              <AlertCircle className="w-3.5 h-3.5" />Request Revision
+            </Button>
+          )}
+          {canComplete && (
+            <Button size="sm" variant="outline" className="rounded-xl h-8 gap-1.5 text-xs"
+              onClick={handleComplete} disabled={completeMutation.isPending} data-testid="button-complete">
+              <Square className="w-3.5 h-3.5" />Complete
+            </Button>
+          )}
+          {canMarkPaid && (
+            <Button size="sm" className="rounded-xl h-8 gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs"
+              onClick={handleMarkPaid} disabled={paidMutation.isPending} data-testid="button-mark-paid">
+              <DollarSign className="w-3.5 h-3.5" />Mark Paid
+            </Button>
+          )}
           <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground" data-testid="button-edit">
             <Link href={`/admin/projects/${projectId}/edit`}><Edit className="w-3.5 h-3.5" /></Link>
           </Button>
@@ -183,8 +196,8 @@ export function AdminProjectDetail() {
 
       {/* Tabs */}
       <div className="border-b border-border px-6 flex gap-1 bg-background shrink-0">
-        <TabButton active={tab === "brief"} onClick={() => setTab("brief")} icon={<FileText className="w-3.5 h-3.5" />} label="Brief" />
-        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")} icon={<MessageSquare className="w-3.5 h-3.5" />} label="Revisions" />
+        <TabBtn active={tab === "brief"} onClick={() => setTab("brief")} icon={<FileText className="w-3.5 h-3.5" />} label="Brief" />
+        <TabBtn active={tab === "activity"} onClick={() => setTab("activity")} icon={<Activity className="w-3.5 h-3.5" />} label="Activity" />
       </div>
 
       {/* Brief tab */}
@@ -196,8 +209,7 @@ export function AdminProjectDetail() {
               <div className="space-y-5">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <div className="flex items-center gap-2">
-                    <span className={`w-2 h-2 rounded-full ${STATUS_DOT[project.status] ?? "bg-zinc-600"}`} />
-                    <Badge variant="outline" className="text-[10px] uppercase font-semibold tracking-wide">{project.status}</Badge>
+                    <ProjectStatusPill status={project.status} />
                   </div>
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
                   <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
@@ -215,34 +227,386 @@ export function AdminProjectDetail() {
         </div>
       )}
 
-      {/* Timeline tab */}
-      {tab === "timeline" && (
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto">
-            <div className="max-w-2xl mx-auto px-6 py-8">
-              <RevisionTimeline
-                project={project}
-                messages={messages ?? []}
-                isLoading={messagesLoading}
-                bottomRef={bottomRef}
-                viewerRole="admin"
-              />
+      {/* Activity tab */}
+      {tab === "activity" && (
+        <div className="flex-1 flex overflow-hidden min-h-0">
+          {/* Main: action bar + timeline + chat */}
+          <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+            {/* Admin action bar */}
+            <AdminActionBar
+              project={project}
+              latestSub={latestSub}
+              onApprove={handleApprove}
+              onRequestRevision={() => setShowRevisionModal(true)}
+              canApprove={canApprove}
+              canRequestRevision={canRequestRevision}
+              isApprovePending={approveMutation.isPending}
+            />
+
+            {/* Timeline */}
+            <div className="flex-1 overflow-y-auto">
+              <div className="max-w-2xl mx-auto px-6 py-4">
+                <ProjectTimeline
+                  messages={messages ?? []}
+                  submissions={submissions ?? []}
+                  isLoading={msgLoading || subLoading}
+                  bottomRef={bottomRef}
+                  viewerRole="admin"
+                />
+              </div>
             </div>
+
+            {/* Chat input */}
+            {canChat && (
+              <ChatInput
+                placeholder="Message worker…"
+                isPending={createMessage.isPending}
+                onSend={handleSendMessage}
+              />
+            )}
           </div>
-          <ComposeBar
-            mode="admin"
-            disabled={!canCompose}
-            isPending={createMessage.isPending}
-            onSendText={handleSendText}
-            onRequestRevision={canCompose ? handleRequestRevision : undefined}
+
+          {/* Right sidebar */}
+          <AdminSidebar
+            project={project}
+            submissions={submissions ?? []}
+            onApprove={handleApprove}
+            onRequestRevision={() => setShowRevisionModal(true)}
+            onComplete={handleComplete}
+            onMarkPaid={handleMarkPaid}
+            canApprove={canApprove}
+            canRequestRevision={canRequestRevision}
+            canComplete={canComplete}
+            canMarkPaid={canMarkPaid}
           />
         </div>
+      )}
+
+      {/* Request revision modal */}
+      {showRevisionModal && (
+        <RequestRevisionModal
+          open={showRevisionModal}
+          onClose={() => setShowRevisionModal(false)}
+          onSubmit={handleRequestRevision}
+          isPending={createRevision.isPending}
+          submissions={submissions ?? []}
+        />
       )}
     </div>
   );
 }
 
-/* ─── Milestone list ────────────────────────────────────────────────────── */
+/* ─── Admin action bar ───────────────────────────────────────────────────── */
+
+function AdminActionBar({
+  project, latestSub, onApprove, onRequestRevision, canApprove, canRequestRevision, isApprovePending,
+}: {
+  project: any;
+  latestSub?: SubmissionWithRevisions;
+  onApprove: () => void;
+  onRequestRevision: () => void;
+  canApprove: boolean;
+  canRequestRevision: boolean;
+  isApprovePending: boolean;
+}) {
+  if (!latestSub) {
+    return (
+      <div className="shrink-0 bg-zinc-900/40 border-b border-border px-6 py-3">
+        <p className="text-[12px] text-muted-foreground">Waiting for the worker to submit their first deliverable.</p>
+      </div>
+    );
+  }
+
+  if (latestSub.status === "pending_review") {
+    return (
+      <div className="shrink-0 bg-amber-950/20 border-b border-amber-900/30 px-6 py-3 flex items-center justify-between gap-4">
+        <div>
+          <p className="text-[12px] font-semibold text-amber-300">
+            Submission V{latestSub.versionNumber} is ready for review
+          </p>
+          <p className="text-[11px] text-amber-400/70 mt-0.5">
+            Approve it or request changes before the worker proceeds.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          {canApprove && (
+            <Button size="sm" className="rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs"
+              onClick={onApprove} disabled={isApprovePending}>
+              <CheckCircle2 className="w-3.5 h-3.5" />Approve V{latestSub.versionNumber}
+            </Button>
+          )}
+          {canRequestRevision && (
+            <Button size="sm" variant="outline" className="rounded-xl gap-1.5 border-orange-800/40 text-orange-400 hover:text-orange-300 text-xs"
+              onClick={onRequestRevision}>
+              <AlertCircle className="w-3.5 h-3.5" />Request Revision
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  if (latestSub.status === "revisions_requested") {
+    return (
+      <div className="shrink-0 bg-orange-950/20 border-b border-orange-900/20 px-6 py-3">
+        <p className="text-[12px] text-orange-300">
+          {latestSub.revisionRequests.filter((r) => r.status !== "addressed").length} open revision{latestSub.revisionRequests.length > 1 ? "s" : ""} — waiting for worker to revise and resubmit.
+        </p>
+        {canRequestRevision && (
+          <button onClick={onRequestRevision} className="text-[11px] text-orange-400/70 hover:text-orange-300 mt-1 transition-colors">
+            + Add another revision request
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (latestSub.status === "approved") {
+    return (
+      <div className="shrink-0 bg-emerald-950/10 border-b border-emerald-900/20 px-6 py-3">
+        <p className="text-[12px] text-emerald-400">V{latestSub.versionNumber} approved. Mark the project complete when ready.</p>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+/* ─── Right sidebar (admin) ──────────────────────────────────────────────── */
+
+function AdminSidebar({
+  project, submissions, onApprove, onRequestRevision, onComplete, onMarkPaid,
+  canApprove, canRequestRevision, canComplete, canMarkPaid,
+}: {
+  project: any;
+  submissions: SubmissionWithRevisions[];
+  onApprove: () => void;
+  onRequestRevision: () => void;
+  onComplete: () => void;
+  onMarkPaid: () => void;
+  canApprove: boolean;
+  canRequestRevision: boolean;
+  canComplete: boolean;
+  canMarkPaid: boolean;
+}) {
+  const latestSub = submissions[submissions.length - 1];
+  const allRevisions = submissions.flatMap((s) => s.revisionRequests);
+  const openRevisions = allRevisions.filter((r) => r.status !== "addressed");
+
+  return (
+    <aside className="hidden lg:flex flex-col w-[260px] border-l border-border bg-zinc-950/40 overflow-y-auto shrink-0">
+      <div className="p-4 space-y-5">
+        {/* Status */}
+        <SidebarSection label="Status">
+          <ProjectStatusPill status={project.status} />
+        </SidebarSection>
+
+        {/* Admin actions */}
+        <SidebarSection label="Actions">
+          <div className="space-y-2">
+            {canApprove && (
+              <Button size="sm" className="w-full rounded-xl gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs" onClick={onApprove}>
+                <CheckCircle2 className="w-3.5 h-3.5" />Approve V{latestSub?.versionNumber}
+              </Button>
+            )}
+            {canRequestRevision && (
+              <Button size="sm" variant="outline" className="w-full rounded-xl gap-1.5 border-orange-800/40 text-orange-400 hover:text-orange-300 text-xs" onClick={onRequestRevision}>
+                <AlertCircle className="w-3.5 h-3.5" />Request Revision
+              </Button>
+            )}
+            {canComplete && (
+              <Button size="sm" variant="outline" className="w-full rounded-xl gap-1.5 text-xs" onClick={onComplete}>
+                Mark Complete
+              </Button>
+            )}
+            {canMarkPaid && (
+              <Button size="sm" className="w-full rounded-xl gap-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs" onClick={onMarkPaid}>
+                <DollarSign className="w-3.5 h-3.5" />Mark Paid
+              </Button>
+            )}
+          </div>
+        </SidebarSection>
+
+        {/* Latest submission */}
+        <SidebarSection label="Current Submission">
+          {latestSub ? (
+            <div>
+              <p className="text-[13px] font-medium">V{latestSub.versionNumber}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {submissionLabel(latestSub.status)}
+              </p>
+              {latestSub.files.length > 0 && (
+                <div className="mt-2 space-y-1.5">
+                  {latestSub.files.map((f) => (
+                    <a key={f.url} href={f.url} target="_blank" rel="noreferrer"
+                      className="flex items-center gap-1.5 text-[11px] text-blue-400 hover:text-blue-300 transition-colors truncate">
+                      <Paperclip className="w-3 h-3 shrink-0" />{f.name}
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-[12px] text-muted-foreground">No submissions yet</p>
+          )}
+        </SidebarSection>
+
+        {/* Open revisions */}
+        {openRevisions.length > 0 && (
+          <SidebarSection label={`Open Revisions (${openRevisions.length})`}>
+            <div className="space-y-2">
+              {openRevisions.map((rr) => (
+                <div key={rr.id} className="flex items-start gap-2">
+                  <span className="text-[10px] font-bold text-orange-400 shrink-0 mt-0.5">R{rr.revisionNumber}</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">{rr.title}</span>
+                </div>
+              ))}
+            </div>
+          </SidebarSection>
+        )}
+
+        {/* Deadline */}
+        <SidebarSection label="Deadline">
+          <p className="text-[13px]">{new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
+        </SidebarSection>
+
+        {/* Payout */}
+        <SidebarSection label="Fixed Payout">
+          <p className="text-[15px] font-semibold">${project.price}</p>
+        </SidebarSection>
+
+        {/* Worker */}
+        {project.claimedByName && (
+          <SidebarSection label="Assigned Worker">
+            <p className="text-[13px]">{project.claimedByName}</p>
+          </SidebarSection>
+        )}
+
+        {/* Deliverables */}
+        {project.deliverables && (
+          <SidebarSection label="Required Deliverables">
+            <p className="text-[12px] text-muted-foreground leading-relaxed">{project.deliverables}</p>
+          </SidebarSection>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+/* ─── Request revision modal ─────────────────────────────────────────────── */
+
+function RequestRevisionModal({
+  open, onClose, onSubmit, isPending, submissions,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (data: { submissionId: number; title: string; requestedChanges: string; priority: string; dueDate: string }) => void;
+  isPending: boolean;
+  submissions: SubmissionWithRevisions[];
+}) {
+  const latestId = submissions[submissions.length - 1]?.id ?? 0;
+  const [submissionId, setSubmissionId] = useState(latestId);
+  const [title, setTitle] = useState("");
+  const [requestedChanges, setRequestedChanges] = useState("");
+  const [priority, setPriority] = useState("normal");
+  const [dueDate, setDueDate] = useState("");
+
+  useEffect(() => {
+    if (open) {
+      setSubmissionId(submissions[submissions.length - 1]?.id ?? 0);
+      setTitle(""); setRequestedChanges(""); setPriority("normal"); setDueDate("");
+    }
+  }, [open]);
+
+  const canSubmit = !!submissionId && title.trim().length > 0 && requestedChanges.trim().length > 0;
+
+  return (
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Request Revision</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          {/* Related submission */}
+          <div>
+            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Related Submission</Label>
+            <Select value={String(submissionId)} onValueChange={(v) => setSubmissionId(Number(v))}>
+              <SelectTrigger className="mt-1.5 rounded-xl">
+                <SelectValue placeholder="Select submission" />
+              </SelectTrigger>
+              <SelectContent>
+                {submissions.map((s) => (
+                  <SelectItem key={s.id} value={String(s.id)}>V{s.versionNumber}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Title */}
+          <div>
+            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Revision Title</Label>
+            <Input
+              placeholder="e.g. Fix roof angle"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="mt-1.5 rounded-xl"
+              data-testid="input-revision-title"
+            />
+          </div>
+
+          {/* Requested changes */}
+          <div>
+            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Requested Changes</Label>
+            <Textarea
+              placeholder="Describe exactly what needs to change…"
+              value={requestedChanges}
+              onChange={(e) => setRequestedChanges(e.target.value)}
+              className="mt-1.5 rounded-xl h-28 text-sm"
+              data-testid="input-revision-changes"
+            />
+          </div>
+
+          {/* Priority */}
+          <div>
+            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Priority</Label>
+            <RadioGroup value={priority} onValueChange={setPriority} className="flex gap-4">
+              {(["low", "normal", "urgent"] as const).map((p) => (
+                <div key={p} className="flex items-center gap-2">
+                  <RadioGroupItem value={p} id={`priority-${p}`} />
+                  <Label htmlFor={`priority-${p}`} className={`text-sm capitalize cursor-pointer ${
+                    p === "urgent" ? "text-red-400" : p === "normal" ? "text-amber-400" : "text-muted-foreground"
+                  }`}>{p}</Label>
+                </div>
+              ))}
+            </RadioGroup>
+          </div>
+
+          {/* Due date */}
+          <div>
+            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Due Date (optional)</Label>
+            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1.5 rounded-xl" />
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" onClick={onClose} className="rounded-xl">Cancel</Button>
+          <Button
+            onClick={() => onSubmit({ submissionId, title, requestedChanges, priority, dueDate })}
+            disabled={!canSubmit || isPending}
+            className="rounded-xl bg-orange-600 hover:bg-orange-500 text-white gap-1.5"
+            data-testid="button-submit-revision"
+          >
+            <AlertCircle className="w-4 h-4" />
+            Submit Revision Request
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ─── Milestone list ─────────────────────────────────────────────────────── */
 
 function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueDate: string }> }) {
   return (
@@ -266,9 +630,36 @@ function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueD
   );
 }
 
-/* ─── Primitives ────────────────────────────────────────────────────────── */
+/* ─── Primitives ─────────────────────────────────────────────────────────── */
 
-function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+function submissionLabel(status: string) {
+  return { pending_review: "In Review", revisions_requested: "Revisions Requested", approved: "Approved" }[status] ?? status;
+}
+
+function ProjectStatusPill({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    available: { label: "Available", cls: "bg-zinc-800 text-zinc-300" },
+    claimed: { label: "In Progress", cls: "bg-blue-900/30 text-blue-300" },
+    needs_review: { label: "Needs Review", cls: "bg-amber-900/30 text-amber-300" },
+    revisions_requested: { label: "Revisions Requested", cls: "bg-orange-900/30 text-orange-300" },
+    approved: { label: "Approved", cls: "bg-emerald-900/30 text-emerald-300" },
+    complete: { label: "Complete", cls: "bg-emerald-900/30 text-emerald-300" },
+    paid: { label: "Paid", cls: "bg-zinc-800 text-zinc-400" },
+  };
+  const { label, cls } = map[status] ?? { label: status, cls: "bg-zinc-800 text-zinc-400" };
+  return <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${cls}`}>{label}</span>;
+}
+
+function SidebarSection({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
   return (
     <button onClick={onClick} className={`flex items-center gap-1.5 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors ${
       active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
@@ -293,5 +684,19 @@ function TextBlock({ label, value, pre = false }: { label: string; value: string
       <p className="text-sm font-medium mb-2 text-foreground/80">{label}</p>
       <p className={`text-sm text-muted-foreground leading-relaxed ${pre ? "whitespace-pre-wrap" : ""}`}>{value}</p>
     </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <div className="flex-1 flex items-center justify-center py-32">
+      <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="flex-1 flex items-center justify-center py-32 text-muted-foreground text-sm">Project not found.</div>
   );
 }

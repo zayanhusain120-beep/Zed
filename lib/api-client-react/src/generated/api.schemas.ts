@@ -20,9 +20,10 @@ export type ProjectStatus = typeof ProjectStatus[keyof typeof ProjectStatus];
 export const ProjectStatus = {
   available: 'available',
   claimed: 'claimed',
-  submitted: 'submitted',
-  revision: 'revision',
+  needs_review: 'needs_review',
+  revisions_requested: 'revisions_requested',
   approved: 'approved',
+  complete: 'complete',
   paid: 'paid',
 } as const;
 
@@ -76,9 +77,10 @@ export type ProjectUpdateStatus = typeof ProjectUpdateStatus[keyof typeof Projec
 export const ProjectUpdateStatus = {
   available: 'available',
   claimed: 'claimed',
-  submitted: 'submitted',
-  revision: 'revision',
+  needs_review: 'needs_review',
+  revisions_requested: 'revisions_requested',
   approved: 'approved',
+  complete: 'complete',
   paid: 'paid',
 } as const;
 
@@ -111,8 +113,6 @@ export type MessageType = typeof MessageType[keyof typeof MessageType];
 export const MessageType = {
   text: 'text',
   file: 'file',
-  revision_request: 'revision_request',
-  submission: 'submission',
 } as const;
 
 export interface Message {
@@ -131,21 +131,108 @@ export interface Message {
   createdAt: string;
 }
 
-export type MessageInputType = typeof MessageInputType[keyof typeof MessageInputType];
-
-
-export const MessageInputType = {
-  text: 'text',
-  file: 'file',
-  revision_request: 'revision_request',
-  submission: 'submission',
-} as const;
-
 export interface MessageInput {
   content: string;
-  type: MessageInputType;
   fileUrl?: string;
   fileName?: string;
+}
+
+export interface SubmissionFile {
+  url: string;
+  name: string;
+}
+
+export type SubmissionStatus = typeof SubmissionStatus[keyof typeof SubmissionStatus];
+
+
+export const SubmissionStatus = {
+  pending_review: 'pending_review',
+  revisions_requested: 'revisions_requested',
+  approved: 'approved',
+} as const;
+
+export interface Submission {
+  id: number;
+  projectId: number;
+  versionNumber: number;
+  /** @nullable */
+  notes?: string | null;
+  files: SubmissionFile[];
+  status: SubmissionStatus;
+  addressedRevisionIds: number[];
+  createdAt: string;
+}
+
+export type RevisionRequestPriority = typeof RevisionRequestPriority[keyof typeof RevisionRequestPriority];
+
+
+export const RevisionRequestPriority = {
+  low: 'low',
+  normal: 'normal',
+  urgent: 'urgent',
+} as const;
+
+export type RevisionRequestStatus = typeof RevisionRequestStatus[keyof typeof RevisionRequestStatus];
+
+
+export const RevisionRequestStatus = {
+  requested: 'requested',
+  in_progress: 'in_progress',
+  addressed: 'addressed',
+} as const;
+
+export interface RevisionRequest {
+  id: number;
+  projectId: number;
+  submissionId: number;
+  revisionNumber: number;
+  title: string;
+  requestedChanges: string;
+  priority: RevisionRequestPriority;
+  /** @nullable */
+  dueDate?: string | null;
+  status: RevisionRequestStatus;
+  createdAt: string;
+}
+
+export type SubmissionWithRevisions = Submission & {
+  revisionRequests: RevisionRequest[];
+};
+
+export interface SubmissionInput {
+  notes?: string;
+  files?: SubmissionFile[];
+  addressedRevisionIds?: number[];
+}
+
+export type RevisionRequestInputPriority = typeof RevisionRequestInputPriority[keyof typeof RevisionRequestInputPriority];
+
+
+export const RevisionRequestInputPriority = {
+  low: 'low',
+  normal: 'normal',
+  urgent: 'urgent',
+} as const;
+
+export interface RevisionRequestInput {
+  submissionId: number;
+  title: string;
+  requestedChanges: string;
+  priority: RevisionRequestInputPriority;
+  dueDate?: string;
+}
+
+export type RevisionRequestUpdateStatus = typeof RevisionRequestUpdateStatus[keyof typeof RevisionRequestUpdateStatus];
+
+
+export const RevisionRequestUpdateStatus = {
+  requested: 'requested',
+  in_progress: 'in_progress',
+  addressed: 'addressed',
+} as const;
+
+export interface RevisionRequestUpdate {
+  status?: RevisionRequestUpdateStatus;
 }
 
 export type UserRole = typeof UserRole[keyof typeof UserRole];
@@ -200,9 +287,10 @@ export type ListProjectsStatus = typeof ListProjectsStatus[keyof typeof ListProj
 export const ListProjectsStatus = {
   available: 'available',
   claimed: 'claimed',
-  submitted: 'submitted',
-  revision: 'revision',
+  needs_review: 'needs_review',
+  revisions_requested: 'revisions_requested',
   approved: 'approved',
+  complete: 'complete',
   paid: 'paid',
 } as const;
 

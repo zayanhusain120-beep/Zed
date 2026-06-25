@@ -1,0 +1,233 @@
+Redesign the project communication system so it works consistently for both Admin and Worker sides.
+
+The system should not be a basic chatbot. It should be a structured project workflow with chat, submissions, and revisions clearly separated.
+
+There are two user views:
+1. Admin side
+2. Worker side
+
+Both sides should see the same project timeline and the same submission/revision structure, but the available buttons should be different based on role.
+
+Core structure:
+
+A project contains multiple submissions.
+Each submission can have multiple revision requests attached to it.
+
+Example:
+Submission V1
+- Revision Request R1
+- Revision Request R2
+- Revision Request R3
+
+Submission V2
+- Revision Request R4
+- Revision Request R5
+
+Submission V3
+- Approved
+
+Do not treat a revision as the same thing as a submission. A submission is what the worker uploads. A revision request is feedback from the admin attached to a specific submission.
+
+Admin side requirements:
+
+Admin should be able to:
+- View the project brief
+- View all worker submissions
+- View all revision requests
+- Send normal chat messages
+- Request one or more revisions on any submission
+- Approve a submission
+- Mark the project complete
+- Mark the project paid
+
+Admin buttons:
+- Message Worker
+- Request Revision
+- Approve Submission
+- Mark Complete
+- Mark Paid
+
+When admin clicks "Request Revision", open a structured form:
+- Related submission: V1, V2, V3, etc.
+- Revision title
+- Requested changes
+- Priority: Low, Normal, Urgent
+- Due date
+- Optional attachment or marked-up image
+- Submit Revision Request
+
+Each revision request should get its own ID:
+R1, R2, R3, etc.
+
+Multiple revision requests can be attached to the same submission.
+
+Example:
+Submission V1
+- R1: Fix roof angle
+- R2: Increase wall thickness
+- R3: Add bulb opening
+
+Worker side requirements:
+
+Worker should be able to:
+- View the project brief
+- View admin revision requests
+- View previous submissions
+- Send normal chat messages
+- Submit a new deliverable version
+- Respond to a specific revision request
+- Mark a revision as started
+- Submit revised version connected to one or more revision requests
+
+Worker buttons:
+- Message Admin
+- Submit Deliverable
+- Mark Revision Started
+- Submit Revised Version
+- Ask Question
+
+When worker clicks "Submit Deliverable", open a structured form:
+- Version number: V1, V2, V3, etc.
+- Upload STL / ZIP / images / screenshots
+- Notes
+- Which revision requests this submission addresses: checkboxes for R1, R2, R3, etc.
+- Submit for Review
+
+This is important: one worker submission may address multiple revision requests at once.
+
+Example:
+Admin requests:
+R1: Fix roof
+R2: Add bulb hole
+R3: Thicken windows
+
+Worker submits:
+Submission V2
+Addresses: R1, R2, R3
+
+Timeline structure:
+
+The center of the page should be a clean project timeline.
+
+Timeline item types:
+- Normal message
+- Submission card
+- Revision request card
+- Approval card
+- Status update card
+
+Visual rules:
+- Normal messages should look like simple chat bubbles.
+- Worker submissions should be large blue or neutral cards.
+- Admin revision requests should be orange cards.
+- Approved submissions should be green cards.
+- Status changes should be small timeline events.
+
+Submission cards should show:
+- Submission version, such as V1
+- Submitted by worker
+- Date and time
+- Files attached
+- Worker notes
+- Status: Pending Review, Revisions Requested, Approved
+- Linked revision requests, if any
+
+Revision request cards should show:
+- Revision ID, such as R1
+- Related submission, such as V1
+- Requested by admin
+- Requested changes
+- Priority
+- Due date
+- Status: Requested, In Progress, Addressed, Approved
+- Button for worker: Mark Started
+- Button for worker: Submit Revised Version
+- Button for admin: Edit Revision
+- Button for admin: Mark Resolved
+
+Project status logic:
+
+Project statuses should be clear:
+- Open
+- Claimed
+- Initial Submission Pending
+- Needs Admin Review
+- Revisions Requested
+- Worker Revising
+- Approved
+- Complete
+- Paid
+
+The project status should update based on workflow:
+- When worker claims project: Claimed
+- Before first upload: Initial Submission Pending
+- When worker submits V1: Needs Admin Review
+- When admin requests revision: Revisions Requested / Worker Revising
+- When worker submits a revised version: Needs Admin Review
+- When admin approves: Approved
+- When admin completes: Complete
+- When admin marks paid: Paid
+
+Input box rules:
+
+Do not make the message input do everything.
+
+The normal message box should only send a normal message.
+
+Admin bottom area:
+- Text input: "Message worker..."
+- Send button
+- Separate button: Request Revision
+- Separate button: Attach File
+
+Worker bottom area:
+- Text input: "Message admin..."
+- Send button
+- Separate button: Submit Deliverable
+- Separate button: Attach File
+
+Do not use a warning icon that changes a message into a revision request. That is confusing.
+Do not make the send button have multiple meanings.
+
+Top action area:
+
+At the top of each project page, show the next required action.
+
+For Admin:
+- If a submission is waiting: "Review Submission V2"
+- Buttons: Approve Submission, Request Revision
+
+For Worker:
+- If revisions are open: "Submit revised version addressing R1, R2, R3"
+- Show due date
+- Button: Submit Revised Version
+
+Both sides should stay visually consistent:
+- Same timeline
+- Same version labels
+- Same revision IDs
+- Same statuses
+- Same project information
+- Different buttons depending on role
+
+Right sidebar project summary:
+
+Add a right sidebar or collapsible summary panel showing:
+- Project status
+- Current submission version
+- Open revision requests
+- Next deadline
+- Assigned worker
+- Fixed price
+- Required deliverables
+- Latest files
+- Admin actions or worker actions depending on role
+
+Important UX goals:
+- Worker should always know exactly what to do next.
+- Admin should always know what needs review.
+- Multiple revisions per submission must be supported.
+- One revised submission should be able to address multiple revision requests.
+- Chat should be for conversation only.
+- Submissions and revision requests should be structured cards, not random chat messages.
+- The interface should be minimal, dark, clean, and easy to understand.

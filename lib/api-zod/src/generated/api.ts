@@ -20,7 +20,7 @@ export const HealthCheckResponse = zod.object({
  * @summary List all available projects
  */
 export const ListProjectsQueryParams = zod.object({
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']).optional(),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']).optional(),
   "claimedBy": zod.coerce.string().optional()
 })
 
@@ -34,7 +34,7 @@ export const ListProjectsResponseItem = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -82,7 +82,7 @@ export const CreateProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -113,7 +113,7 @@ export const GetProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -143,7 +143,7 @@ export const UpdateProjectBody = zod.object({
   "deliverables": zod.string().optional(),
   "price": zod.number().optional(),
   "deadline": zod.string().optional(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']).optional(),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']).optional(),
   "coverImage": zod.string().optional(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -162,7 +162,7 @@ export const UpdateProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -203,7 +203,7 @@ export const ClaimProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -234,7 +234,7 @@ export const UnclaimProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -249,7 +249,7 @@ export const UnclaimProjectResponse = zod.object({
 
 
 /**
- * @summary Approve a submitted project (admin)
+ * @summary Approve the latest submission (admin)
  */
 export const ApproveProjectParams = zod.object({
   "id": zod.coerce.number()
@@ -265,7 +265,38 @@ export const ApproveProjectResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
+  "coverImage": zod.string().nullish(),
+  "referenceImages": zod.array(zod.string()).optional(),
+  "milestones": zod.array(zod.object({
+  "title": zod.string(),
+  "dueDate": zod.string()
+})),
+  "claimedBy": zod.string().nullish(),
+  "claimedByName": zod.string().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Mark a project as complete (admin)
+ */
+export const CompleteProjectParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const CompleteProjectResponse = zod.object({
+  "id": zod.number(),
+  "title": zod.string(),
+  "description": zod.string().nullish(),
+  "instructions": zod.string().nullish(),
+  "sizeRequirements": zod.string().nullish(),
+  "resources": zod.string().nullish(),
+  "deliverables": zod.string().nullish(),
+  "price": zod.number(),
+  "deadline": zod.string(),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -296,7 +327,7 @@ export const MarkProjectPaidResponse = zod.object({
   "deliverables": zod.string().nullish(),
   "price": zod.number(),
   "deadline": zod.string(),
-  "status": zod.enum(['available', 'claimed', 'submitted', 'revision', 'approved', 'paid']),
+  "status": zod.enum(['available', 'claimed', 'needs_review', 'revisions_requested', 'approved', 'complete', 'paid']),
   "coverImage": zod.string().nullish(),
   "referenceImages": zod.array(zod.string()).optional(),
   "milestones": zod.array(zod.object({
@@ -311,7 +342,7 @@ export const MarkProjectPaidResponse = zod.object({
 
 
 /**
- * @summary Get thread messages for a project
+ * @summary Get chat messages for a project
  */
 export const ListMessagesParams = zod.object({
   "id": zod.coerce.number()
@@ -324,7 +355,7 @@ export const ListMessagesResponseItem = zod.object({
   "senderName": zod.string().nullish(),
   "senderRole": zod.enum(['admin', 'worker']),
   "content": zod.string(),
-  "type": zod.enum(['text', 'file', 'revision_request', 'submission']),
+  "type": zod.enum(['text', 'file']),
   "fileUrl": zod.string().nullish(),
   "fileName": zod.string().nullish(),
   "createdAt": zod.string()
@@ -333,7 +364,7 @@ export const ListMessagesResponse = zod.array(ListMessagesResponseItem)
 
 
 /**
- * @summary Post a message in the project thread
+ * @summary Post a chat message in the project thread
  */
 export const CreateMessageParams = zod.object({
   "id": zod.coerce.number()
@@ -341,7 +372,6 @@ export const CreateMessageParams = zod.object({
 
 export const CreateMessageBody = zod.object({
   "content": zod.string(),
-  "type": zod.enum(['text', 'file', 'revision_request', 'submission']),
   "fileUrl": zod.string().optional(),
   "fileName": zod.string().optional()
 })
@@ -353,9 +383,165 @@ export const CreateMessageResponse = zod.object({
   "senderName": zod.string().nullish(),
   "senderRole": zod.enum(['admin', 'worker']),
   "content": zod.string(),
-  "type": zod.enum(['text', 'file', 'revision_request', 'submission']),
+  "type": zod.enum(['text', 'file']),
   "fileUrl": zod.string().nullish(),
   "fileName": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Get all submissions for a project (includes revision requests)
+ */
+export const ListSubmissionsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListSubmissionsResponseItem = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "versionNumber": zod.number(),
+  "notes": zod.string().nullish(),
+  "files": zod.array(zod.object({
+  "url": zod.string(),
+  "name": zod.string()
+})),
+  "status": zod.enum(['pending_review', 'revisions_requested', 'approved']),
+  "addressedRevisionIds": zod.array(zod.number()),
+  "createdAt": zod.string()
+}).and(zod.object({
+  "revisionRequests": zod.array(zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "submissionId": zod.number(),
+  "revisionNumber": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().nullish(),
+  "status": zod.enum(['requested', 'in_progress', 'addressed']),
+  "createdAt": zod.string()
+}))
+}))
+export const ListSubmissionsResponse = zod.array(ListSubmissionsResponseItem)
+
+
+/**
+ * @summary Submit a deliverable version (worker)
+ */
+export const CreateSubmissionParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const CreateSubmissionBody = zod.object({
+  "notes": zod.string().optional(),
+  "files": zod.array(zod.object({
+  "url": zod.string(),
+  "name": zod.string()
+})).optional(),
+  "addressedRevisionIds": zod.array(zod.number()).optional()
+})
+
+export const CreateSubmissionResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "versionNumber": zod.number(),
+  "notes": zod.string().nullish(),
+  "files": zod.array(zod.object({
+  "url": zod.string(),
+  "name": zod.string()
+})),
+  "status": zod.enum(['pending_review', 'revisions_requested', 'approved']),
+  "addressedRevisionIds": zod.array(zod.number()),
+  "createdAt": zod.string()
+}).and(zod.object({
+  "revisionRequests": zod.array(zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "submissionId": zod.number(),
+  "revisionNumber": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().nullish(),
+  "status": zod.enum(['requested', 'in_progress', 'addressed']),
+  "createdAt": zod.string()
+}))
+}))
+
+
+/**
+ * @summary Get all revision requests for a project
+ */
+export const ListRevisionRequestsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListRevisionRequestsResponseItem = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "submissionId": zod.number(),
+  "revisionNumber": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().nullish(),
+  "status": zod.enum(['requested', 'in_progress', 'addressed']),
+  "createdAt": zod.string()
+})
+export const ListRevisionRequestsResponse = zod.array(ListRevisionRequestsResponseItem)
+
+
+/**
+ * @summary Request a revision on a submission (admin)
+ */
+export const CreateRevisionRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const CreateRevisionRequestBody = zod.object({
+  "submissionId": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().optional()
+})
+
+export const CreateRevisionRequestResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "submissionId": zod.number(),
+  "revisionNumber": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().nullish(),
+  "status": zod.enum(['requested', 'in_progress', 'addressed']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Update a revision request status (worker)
+ */
+export const UpdateRevisionRequestParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateRevisionRequestBody = zod.object({
+  "status": zod.enum(['requested', 'in_progress', 'addressed']).optional()
+})
+
+export const UpdateRevisionRequestResponse = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number(),
+  "submissionId": zod.number(),
+  "revisionNumber": zod.number(),
+  "title": zod.string(),
+  "requestedChanges": zod.string(),
+  "priority": zod.enum(['low', 'normal', 'urgent']),
+  "dueDate": zod.string().nullish(),
+  "status": zod.enum(['requested', 'in_progress', 'addressed']),
   "createdAt": zod.string()
 })
 

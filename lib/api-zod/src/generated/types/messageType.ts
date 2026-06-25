@@ -12,6 +12,4 @@ export type MessageType = typeof MessageType[keyof typeof MessageType];
 export const MessageType = {
   text: 'text',
   file: 'file',
-  revision_request: 'revision_request',
-  submission: 'submission',
 } as const;

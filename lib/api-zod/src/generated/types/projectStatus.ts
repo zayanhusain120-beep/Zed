@@ -12,8 +12,9 @@ export type ProjectStatus = typeof ProjectStatus[keyof typeof ProjectStatus];
 export const ProjectStatus = {
   available: 'available',
   claimed: 'claimed',
-  submitted: 'submitted',
-  revision: 'revision',
+  needs_review: 'needs_review',
+  revisions_requested: 'revisions_requested',
   approved: 'approved',
+  complete: 'complete',
   paid: 'paid',
 } as const;

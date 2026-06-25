@@ -5,11 +5,9 @@
  * ZedEngine API specification
  * OpenAPI spec version: 0.1.0
  */
-import type { MessageInputType } from './messageInputType';
 
 export interface MessageInput {
   content: string;
-  type: MessageInputType;
   fileUrl?: string;
   fileName?: string;
 }

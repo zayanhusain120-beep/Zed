@@ -12,18 +12,20 @@ import { Plus } from "lucide-react";
 const STATUS_COLOR: Record<string, string> = {
   available: "border-zinc-700 text-zinc-400",
   claimed: "border-blue-700 text-blue-400",
-  submitted: "border-amber-600 text-amber-400",
-  revision: "border-orange-600 text-orange-400",
+  needs_review: "border-amber-600 text-amber-400",
+  revisions_requested: "border-orange-600 text-orange-400",
   approved: "border-emerald-700 text-emerald-400",
+  complete: "border-emerald-700 text-emerald-400",
   paid: "border-zinc-700 text-zinc-500",
 };
 
 const STATUS_DOT: Record<string, string> = {
   available: "bg-zinc-600",
   claimed: "bg-blue-400",
-  submitted: "bg-amber-400",
-  revision: "bg-orange-400",
+  needs_review: "bg-amber-400",
+  revisions_requested: "bg-orange-400",
   approved: "bg-emerald-400",
+  complete: "bg-emerald-400",
   paid: "bg-zinc-500",
 };
 
@@ -37,7 +39,7 @@ export function AdminDashboard() {
   );
 
   const needsAction = projects?.filter(
-    (p) => p.status === "submitted" || p.status === "approved",
+    (p) => p.status === "needs_review" || p.status === "revisions_requested",
   );
 
   return (

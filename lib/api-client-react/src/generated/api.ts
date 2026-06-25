@@ -28,7 +28,12 @@ import type {
   Project,
   ProjectInput,
   ProjectUpdate,
+  RevisionRequest,
+  RevisionRequestInput,
+  RevisionRequestUpdate,
   RoleUpdate,
+  SubmissionInput,
+  SubmissionWithRevisions,
   User
 } from './api.schemas';
 
@@ -657,7 +662,7 @@ export const getApproveProjectUrl = (id: number,) => {
 }
 
 /**
- * @summary Approve a submitted project (admin)
+ * @summary Approve the latest submission (admin)
  */
 export const approveProject = async (id: number, options?: RequestInit): Promise<Project> => {
 
@@ -705,7 +710,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ApproveProjectMutationError = ErrorType<unknown>
 
     /**
- * @summary Approve a submitted project (admin)
+ * @summary Approve the latest submission (admin)
  */
 export const useApproveProject = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -716,6 +721,76 @@ export const useApproveProject = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getApproveProjectMutationOptions(options));
+    }
+
+export const getCompleteProjectUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/complete`
+}
+
+/**
+ * @summary Mark a project as complete (admin)
+ */
+export const completeProject = async (id: number, options?: RequestInit): Promise<Project> => {
+
+  return customFetch<Project>(getCompleteProjectUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCompleteProjectMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeProject>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['completeProject'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeProject>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  completeProject(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteProjectMutationResult = NonNullable<Awaited<ReturnType<typeof completeProject>>>
+
+    export type CompleteProjectMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Mark a project as complete (admin)
+ */
+export const useCompleteProject = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProject>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeProject>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getCompleteProjectMutationOptions(options));
     }
 
 export const getMarkProjectPaidUrl = (id: number,) => {
@@ -797,7 +872,7 @@ export const getListMessagesUrl = (id: number,) => {
 }
 
 /**
- * @summary Get thread messages for a project
+ * @summary Get chat messages for a project
  */
 export const listMessages = async (id: number, options?: RequestInit): Promise<Message[]> => {
 
@@ -844,7 +919,7 @@ export type ListMessagesQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get thread messages for a project
+ * @summary Get chat messages for a project
  */
 
 export function useListMessages<TData = Awaited<ReturnType<typeof listMessages>>, TError = ErrorType<unknown>>(
@@ -874,7 +949,7 @@ export const getCreateMessageUrl = (id: number,) => {
 }
 
 /**
- * @summary Post a message in the project thread
+ * @summary Post a chat message in the project thread
  */
 export const createMessage = async (id: number,
     messageInput: MessageInput, options?: RequestInit): Promise<Message> => {
@@ -923,7 +998,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type CreateMessageMutationError = ErrorType<unknown>
 
     /**
- * @summary Post a message in the project thread
+ * @summary Post a chat message in the project thread
  */
 export const useCreateMessage = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMessage>>, TError,{id: number;data: BodyType<MessageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -934,6 +1009,373 @@ export const useCreateMessage = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateMessageMutationOptions(options));
+    }
+
+export const getListSubmissionsUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/submissions`
+}
+
+/**
+ * @summary Get all submissions for a project (includes revision requests)
+ */
+export const listSubmissions = async (id: number, options?: RequestInit): Promise<SubmissionWithRevisions[]> => {
+
+  return customFetch<SubmissionWithRevisions[]>(getListSubmissionsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSubmissionsQueryKey = (id: number,) => {
+    return [
+    `/api/projects/${id}/submissions`
+    ] as const;
+    }
+
+
+export const getListSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSubmissionsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSubmissions>>> = ({ signal }) => listSubmissions(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listSubmissions>>>
+export type ListSubmissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all submissions for a project (includes revision requests)
+ */
+
+export function useListSubmissions<TData = Awaited<ReturnType<typeof listSubmissions>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSubmissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSubmissionsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateSubmissionUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/submissions`
+}
+
+/**
+ * @summary Submit a deliverable version (worker)
+ */
+export const createSubmission = async (id: number,
+    submissionInput: SubmissionInput, options?: RequestInit): Promise<SubmissionWithRevisions> => {
+
+  return customFetch<SubmissionWithRevisions>(getCreateSubmissionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(submissionInput)
+  }
+);}
+
+
+
+
+export const getCreateSubmissionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{id: number;data: BodyType<SubmissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{id: number;data: BodyType<SubmissionInput>}, TContext> => {
+
+const mutationKey = ['createSubmission'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSubmission>>, {id: number;data: BodyType<SubmissionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createSubmission(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSubmissionMutationResult = NonNullable<Awaited<ReturnType<typeof createSubmission>>>
+    export type CreateSubmissionMutationBody = BodyType<SubmissionInput>
+    export type CreateSubmissionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Submit a deliverable version (worker)
+ */
+export const useCreateSubmission = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSubmission>>, TError,{id: number;data: BodyType<SubmissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSubmission>>,
+        TError,
+        {id: number;data: BodyType<SubmissionInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSubmissionMutationOptions(options));
+    }
+
+export const getListRevisionRequestsUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/revision-requests`
+}
+
+/**
+ * @summary Get all revision requests for a project
+ */
+export const listRevisionRequests = async (id: number, options?: RequestInit): Promise<RevisionRequest[]> => {
+
+  return customFetch<RevisionRequest[]>(getListRevisionRequestsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRevisionRequestsQueryKey = (id: number,) => {
+    return [
+    `/api/projects/${id}/revision-requests`
+    ] as const;
+    }
+
+
+export const getListRevisionRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listRevisionRequests>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevisionRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRevisionRequestsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRevisionRequests>>> = ({ signal }) => listRevisionRequests(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRevisionRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRevisionRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listRevisionRequests>>>
+export type ListRevisionRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get all revision requests for a project
+ */
+
+export function useListRevisionRequests<TData = Awaited<ReturnType<typeof listRevisionRequests>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRevisionRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRevisionRequestsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateRevisionRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/projects/${id}/revision-requests`
+}
+
+/**
+ * @summary Request a revision on a submission (admin)
+ */
+export const createRevisionRequest = async (id: number,
+    revisionRequestInput: RevisionRequestInput, options?: RequestInit): Promise<RevisionRequest> => {
+
+  return customFetch<RevisionRequest>(getCreateRevisionRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionRequestInput)
+  }
+);}
+
+
+
+
+export const getCreateRevisionRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestInput>}, TContext> => {
+
+const mutationKey = ['createRevisionRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRevisionRequest>>, {id: number;data: BodyType<RevisionRequestInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createRevisionRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRevisionRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createRevisionRequest>>>
+    export type CreateRevisionRequestMutationBody = BodyType<RevisionRequestInput>
+    export type CreateRevisionRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Request a revision on a submission (admin)
+ */
+export const useCreateRevisionRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRevisionRequest>>,
+        TError,
+        {id: number;data: BodyType<RevisionRequestInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRevisionRequestMutationOptions(options));
+    }
+
+export const getUpdateRevisionRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/revision-requests/${id}`
+}
+
+/**
+ * @summary Update a revision request status (worker)
+ */
+export const updateRevisionRequest = async (id: number,
+    revisionRequestUpdate: RevisionRequestUpdate, options?: RequestInit): Promise<RevisionRequest> => {
+
+  return customFetch<RevisionRequest>(getUpdateRevisionRequestUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(revisionRequestUpdate)
+  }
+);}
+
+
+
+
+export const getUpdateRevisionRequestMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestUpdate>}, TContext> => {
+
+const mutationKey = ['updateRevisionRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRevisionRequest>>, {id: number;data: BodyType<RevisionRequestUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRevisionRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRevisionRequestMutationResult = NonNullable<Awaited<ReturnType<typeof updateRevisionRequest>>>
+    export type UpdateRevisionRequestMutationBody = BodyType<RevisionRequestUpdate>
+    export type UpdateRevisionRequestMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a revision request status (worker)
+ */
+export const useUpdateRevisionRequest = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRevisionRequest>>, TError,{id: number;data: BodyType<RevisionRequestUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRevisionRequest>>,
+        TError,
+        {id: number;data: BodyType<RevisionRequestUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateRevisionRequestMutationOptions(options));
     }
 
 export const getGetMeUrl = () => {

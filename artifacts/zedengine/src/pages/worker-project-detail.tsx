@@ -7,24 +7,37 @@ import {
   useListMessages,
   getListMessagesQueryKey,
   useCreateMessage,
+  useListSubmissions,
+  getListSubmissionsQueryKey,
+  useCreateSubmission,
+  useUpdateRevisionRequest,
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState, useRef, useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { useRef, useEffect, useState } from "react";
-import { useToast } from "@/hooks/use-toast";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
-  ArrowLeft, CheckCircle2, Paperclip, AlertCircle,
-  FileText, MessageSquare, Flag, CalendarDays,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  ArrowLeft, Flag, CalendarDays, UploadCloud, AlertCircle,
+  FileText, Activity, Paperclip, X, Image,
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
-import { ComposeBar } from "@/components/compose-bar";
+import { ChatInput, AttachedFile } from "@/components/compose-bar";
+import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
 
 const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
 function isImageUrl(url: string) {
   try { return IMAGE_EXTS.test(new URL(url, "http://x").pathname); } catch { return false; }
 }
+
+/* ──────────────────────────────────────────────────────────────────────── */
 
 export function WorkerProjectDetail() {
   const { id } = useParams();
@@ -32,47 +45,31 @@ export function WorkerProjectDetail() {
   const { data: project, isLoading } = useGetProject(projectId, {
     query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) },
   });
-
   const claimMutation = useClaimProject();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  if (isLoading) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-32">
-        <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
-      </div>
-    );
-  }
-
-  if (!project) {
-    return (
-      <div className="flex-1 flex items-center justify-center py-32 text-muted-foreground text-sm">
-        Project not found.
-      </div>
-    );
-  }
+  if (isLoading) return <Spinner />;
+  if (!project) return <NotFound />;
 
   const handleClaim = () => {
-    claimMutation.mutate(
-      { id: projectId },
-      {
-        onSuccess: () => {
-          toast({ title: "Project claimed" });
-          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-          queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
-          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
-        },
+    claimMutation.mutate({ id: projectId }, {
+      onSuccess: () => {
+        toast({ title: "Project claimed!" });
+        queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+        queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
       },
-    );
+    });
   };
 
-  const isClaimed = project.claimedBy === "worker";
-  if (isClaimed) return <ClaimedView project={project} projectId={projectId} />;
-  return <ProductView project={project} onClaim={handleClaim} claiming={claimMutation.isPending} />;
+  if (project.claimedBy !== "worker") {
+    return <ProductView project={project} onClaim={handleClaim} claiming={claimMutation.isPending} />;
+  }
+  return <ClaimedView project={project} projectId={projectId} />;
 }
 
-/* ─── Available project: product-detail layout ──────────────────────────── */
+/* ─── Available project view ─────────────────────────────────────────────── */
 
 function ProductView({ project, onClaim, claiming }: { project: any; onClaim: () => void; claiming: boolean }) {
   const allImages = [
@@ -91,10 +88,10 @@ function ProductView({ project, onClaim, claiming }: { project: any; onClaim: ()
       </div>
       <div className="max-w-5xl mx-auto px-8 pt-6 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12">
-          <div><ImageViewer images={allImages} alt={project.title} /></div>
+          <div>{allImages.length > 0 && <ImageViewer images={allImages} alt={project.title} />}</div>
           <div className="space-y-6">
             <div>
-              <p className="text-sm text-muted-foreground mb-1 font-medium">3D Modeling Project</p>
+              <p className="text-xs text-muted-foreground mb-1 font-medium uppercase tracking-wider">3D Modeling Project</p>
               <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
             </div>
             <div className="flex items-baseline gap-3">
@@ -106,9 +103,7 @@ function ProductView({ project, onClaim, claiming }: { project: any; onClaim: ()
               {project.deliverables && <InfoRow label="Deliverables" value={project.deliverables} />}
               {project.sizeRequirements && <InfoRow label="Size" value={project.sizeRequirements} />}
             </div>
-            {project.milestones?.length > 0 && (
-              <MilestoneList milestones={project.milestones} />
-            )}
+            {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
             <Button size="lg" className="w-full h-12 text-base font-medium rounded-xl" onClick={onClaim} disabled={claiming} data-testid="button-claim-sidebar">
               {claiming ? "Claiming…" : "Claim Project"}
             </Button>
@@ -122,48 +117,71 @@ function ProductView({ project, onClaim, claiming }: { project: any; onClaim: ()
   );
 }
 
-/* ─── Claimed project: tabbed layout ───────────────────────────────────── */
+/* ─── Claimed project view ───────────────────────────────────────────────── */
 
-type Tab = "brief" | "timeline";
+type Tab = "brief" | "activity";
 
 function ClaimedView({ project, projectId }: { project: any; projectId: number }) {
-  const [tab, setTab] = useState<Tab>("timeline");
+  const [tab, setTab] = useState<Tab>("activity");
+  const [showSubmitModal, setShowSubmitModal] = useState(false);
 
-  const { data: messages, isLoading: messagesLoading } = useListMessages(projectId, {
-    query: { enabled: true, queryKey: getListMessagesQueryKey(projectId), refetchInterval: 8000 },
-  });
-
-  const createMessage = useCreateMessage();
-  const unclaimMutation = useUnclaimProject();
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [, setLocation] = useLocation();
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (tab === "timeline") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, tab]);
+  const { data: messages, isLoading: msgLoading } = useListMessages(projectId, {
+    query: { queryKey: getListMessagesQueryKey(projectId), refetchInterval: 8000 },
+  });
+  const { data: submissions, isLoading: subLoading } = useListSubmissions(projectId, {
+    query: { queryKey: getListSubmissionsQueryKey(projectId), refetchInterval: 8000 },
+  }) as { data: SubmissionWithRevisions[] | undefined; isLoading: boolean };
 
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+  const createMessage = useCreateMessage();
+  const createSubmission = useCreateSubmission();
+  const updateRevision = useUpdateRevisionRequest();
+  const unclaimMutation = useUnclaimProject();
+
+  useEffect(() => {
+    if (tab === "activity") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, submissions, tab]);
+
+  const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListSubmissionsQueryKey(projectId) });
     queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
   };
 
-  const handleSendText = (content: string, fileUrl?: string, fileName?: string) => {
+  const allRevisions: RevisionRequest[] = (submissions ?? []).flatMap((s) => s.revisionRequests);
+  const openRevisions = allRevisions.filter((rr) => rr.status !== "addressed");
+  const nextVersion = (submissions?.length ?? 0) + 1;
+
+  const handleSendMessage = (content: string, file?: AttachedFile) => {
     createMessage.mutate(
-      { id: projectId, data: { content, type: "text", fileUrl, fileName } },
-      { onSuccess: invalidateAll, onError: () => toast({ title: "Failed to send", variant: "destructive" }) },
+      { id: projectId, data: { content, fileUrl: file?.url, fileName: file?.name } },
+      { onSuccess: invalidate, onError: () => toast({ title: "Failed to send", variant: "destructive" }) },
     );
   };
 
-  const handleSubmitWork = (content: string, fileUrl?: string, fileName?: string) => {
-    createMessage.mutate(
-      { id: projectId, data: { content, type: "submission", fileUrl, fileName } },
+  const handleSubmitDeliverable = (data: { notes: string; files: Array<{ url: string; name: string }>; addressedRevisionIds: number[] }) => {
+    createSubmission.mutate(
+      { id: projectId, data },
       {
-        onSuccess: () => { invalidateAll(); toast({ title: "Work submitted!" }); },
+        onSuccess: () => {
+          setShowSubmitModal(false);
+          invalidate();
+          toast({ title: `V${nextVersion} submitted for review!` });
+        },
         onError: () => toast({ title: "Failed to submit", variant: "destructive" }),
       },
+    );
+  };
+
+  const handleUpdateRevision = (rrId: number, status: "in_progress" | "addressed") => {
+    updateRevision.mutate(
+      { id: rrId, data: { status } },
+      { onSuccess: invalidate, onError: () => toast({ title: "Failed to update", variant: "destructive" }) },
     );
   };
 
@@ -175,30 +193,31 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
         setLocation("/dashboard");
       },
-      onError: () => toast({ title: "Failed to drop project", variant: "destructive" }),
+      onError: () => toast({ title: "Failed to drop", variant: "destructive" }),
     });
   };
-
-  const STATUS_COLOR: Record<string, string> = {
-    claimed: "border-blue-500/30 text-blue-400",
-    submitted: "border-amber-500/30 text-amber-400",
-    revision: "border-orange-500/30 text-orange-400",
-    approved: "border-emerald-500/30 text-emerald-400",
-    paid: "border-zinc-600 text-zinc-400",
-  };
-
-  const canCompose = project.status === "claimed" || project.status === "submitted" || project.status === "revision";
-  const canSubmit = project.status === "claimed" || project.status === "revision";
-  const canDrop = project.status === "claimed";
 
   const allImages = [
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
   ];
 
+  const STATUS_BADGE: Record<string, string> = {
+    claimed: "border-blue-500/30 text-blue-400",
+    needs_review: "border-amber-500/30 text-amber-400",
+    revisions_requested: "border-orange-500/30 text-orange-400",
+    approved: "border-emerald-500/30 text-emerald-400",
+    complete: "border-emerald-500/30 text-emerald-400",
+    paid: "border-zinc-600 text-zinc-400",
+  };
+
+  const canChat = !["approved", "complete", "paid"].includes(project.status);
+  const canSubmit = ["claimed", "revisions_requested"].includes(project.status);
+  const canDrop = project.status === "claimed";
+
   return (
     <div className="h-full flex flex-col">
-      {/* Header */}
+      {/* Sticky header */}
       <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-3">
         <Link href="/dashboard">
           <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0">
@@ -210,16 +229,13 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-sm font-semibold">${project.price}</span>
-          <Badge variant="outline" className={`text-[10px] font-medium uppercase tracking-wide ${STATUS_COLOR[project.status] ?? "border-border"}`}>
-            {project.status}
+          <Badge variant="outline" className={`text-[10px] font-medium uppercase tracking-wide ${STATUS_BADGE[project.status] ?? "border-border"}`}>
+            {project.status === "needs_review" ? "In Review" : project.status.replace("_", " ")}
           </Badge>
           {canDrop && (
-            <button
-              onClick={handleDrop}
-              disabled={unclaimMutation.isPending}
-              className="text-[11px] text-destructive/60 hover:text-destructive transition-colors disabled:opacity-40 ml-1"
-              data-testid="button-drop-project"
-            >
+            <button onClick={handleDrop} disabled={unclaimMutation.isPending}
+              className="text-[11px] text-destructive/60 hover:text-destructive transition-colors disabled:opacity-40"
+              data-testid="button-drop-project">
               Drop
             </button>
           )}
@@ -228,17 +244,17 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
 
       {/* Tabs */}
       <div className="border-b border-border px-6 flex gap-1 bg-background shrink-0">
-        <TabButton active={tab === "brief"} onClick={() => setTab("brief")} icon={<FileText className="w-3.5 h-3.5" />} label="Brief" />
-        <TabButton active={tab === "timeline"} onClick={() => setTab("timeline")} icon={<MessageSquare className="w-3.5 h-3.5" />} label="Revisions" />
+        <TabBtn active={tab === "brief"} onClick={() => setTab("brief")} icon={<FileText className="w-3.5 h-3.5" />} label="Brief" />
+        <TabBtn active={tab === "activity"} onClick={() => setTab("activity")} icon={<Activity className="w-3.5 h-3.5" />} label="Activity" />
       </div>
 
       {/* Brief tab */}
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
           <div className="max-w-4xl mx-auto px-6 py-8">
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] gap-10">
+            <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-10">
               <div>{allImages.length > 0 && <ImageViewer images={allImages} alt={project.title} />}</div>
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
                   <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
@@ -255,249 +271,422 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         </div>
       )}
 
-      {/* Timeline tab */}
-      {tab === "timeline" && (
-        <div className="flex-1 flex flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto">
-            <div className="max-w-2xl mx-auto px-6 py-8">
-              <RevisionTimeline
-                project={project}
-                messages={messages ?? []}
-                isLoading={messagesLoading}
-                bottomRef={bottomRef}
-              />
-            </div>
-          </div>
-          {canCompose && (
-            <ComposeBar
-              mode="worker"
-              isPending={createMessage.isPending}
-              onSendText={handleSendText}
-              onSubmitWork={canSubmit ? handleSubmitWork : undefined}
+      {/* Activity tab */}
+      {tab === "activity" && (
+        <div className="flex-1 flex overflow-hidden min-h-0">
+          {/* Main: timeline + chat */}
+          <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+            {/* Action bar */}
+            <WorkerActionBar
+              project={project}
+              openRevisions={openRevisions}
+              nextVersion={nextVersion}
+              canSubmit={canSubmit}
+              onSubmit={() => setShowSubmitModal(true)}
             />
-          )}
+
+            {/* Timeline */}
+            <div className="flex-1 overflow-y-auto">
+              <div className="max-w-2xl mx-auto px-6 py-4">
+                <ProjectTimeline
+                  messages={messages ?? []}
+                  submissions={submissions ?? []}
+                  isLoading={msgLoading || subLoading}
+                  bottomRef={bottomRef}
+                  viewerRole="worker"
+                  onUpdateRevision={handleUpdateRevision}
+                />
+              </div>
+            </div>
+
+            {/* Chat + submit */}
+            {canChat && (
+              <div className="border-t border-border bg-background/95 backdrop-blur px-4 py-3 flex items-center gap-2 shrink-0">
+                <div className="flex-1">
+                  <ChatInput
+                    placeholder="Message admin…"
+                    isPending={createMessage.isPending}
+                    onSend={handleSendMessage}
+                  />
+                </div>
+                {canSubmit && (
+                  <Button
+                    onClick={() => setShowSubmitModal(true)}
+                    className="h-10 px-4 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold gap-2"
+                    data-testid="button-open-submit-modal"
+                  >
+                    <UploadCloud className="w-4 h-4" />
+                    Submit Deliverable
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Right sidebar */}
+          <WorkerSidebar
+            project={project}
+            submissions={submissions ?? []}
+            openRevisions={openRevisions}
+            onSubmit={() => setShowSubmitModal(true)}
+            canSubmit={canSubmit}
+          />
         </div>
       )}
+
+      {/* Submit deliverable modal */}
+      <SubmitDeliverableModal
+        open={showSubmitModal}
+        onClose={() => setShowSubmitModal(false)}
+        onSubmit={handleSubmitDeliverable}
+        isPending={createSubmission.isPending}
+        nextVersion={nextVersion}
+        openRevisions={openRevisions}
+      />
     </div>
   );
 }
 
-/* ─── Shared revision timeline ──────────────────────────────────────────── */
+/* ─── Worker action bar ──────────────────────────────────────────────────── */
 
-export function RevisionTimeline({
+function WorkerActionBar({
   project,
-  messages,
-  isLoading,
-  bottomRef,
-  viewerRole = "worker",
+  openRevisions,
+  nextVersion,
+  canSubmit,
+  onSubmit,
 }: {
   project: any;
-  messages: any[];
-  isLoading: boolean;
-  bottomRef: React.RefObject<HTMLDivElement | null>;
-  viewerRole?: "worker" | "admin";
+  openRevisions: RevisionRequest[];
+  nextVersion: number;
+  canSubmit: boolean;
+  onSubmit: () => void;
 }) {
-  // Split messages into rounds separated by revision_request boundaries
-  // Each round: [ ...messages up to and including a revision_request ]
-  // Last round: remaining messages after the last revision_request (or all if none)
-  type Round = { revisionRequestContent?: string; messages: any[] };
-  const rounds: Round[] = [];
-  let currentMessages: any[] = [];
+  if (!canSubmit) return null;
 
-  for (const msg of messages) {
-    currentMessages.push(msg);
-    if (msg.type === "revision_request") {
-      rounds.push({ revisionRequestContent: msg.content, messages: currentMessages });
-      currentMessages = [];
-    }
+  if (openRevisions.length > 0) {
+    const nearestDue = openRevisions
+      .filter((r) => r.dueDate)
+      .sort((a, b) => new Date(a.dueDate!).getTime() - new Date(b.dueDate!).getTime())[0];
+    return (
+      <div className="shrink-0 bg-orange-950/30 border-b border-orange-900/30 px-6 py-3 flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-[12px] font-semibold text-orange-300">
+            {openRevisions.length} open revision{openRevisions.length > 1 ? "s" : ""} — submit your revised work
+          </p>
+          <p className="text-[11px] text-orange-400/70 mt-0.5">
+            {openRevisions.map((r) => `R${r.revisionNumber}: ${r.title}`).join(" · ")}
+          </p>
+          {nearestDue && (
+            <p className="text-[10px] text-orange-400/60 mt-0.5">
+              Nearest due: {new Date(nearestDue.dueDate!).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+            </p>
+          )}
+        </div>
+        <Button onClick={onSubmit} size="sm" className="shrink-0 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs gap-1.5">
+          <UploadCloud className="w-3.5 h-3.5" />Submit V{nextVersion}
+        </Button>
+      </div>
+    );
   }
-  // Active (in-progress) round
-  rounds.push({ messages: currentMessages });
 
-  // For labeling: rounds[0] = Initial Work, rounds[1] = Revision 1, etc.
-  // But the final open round shows what the current task is.
+  if (nextVersion === 1) {
+    return (
+      <div className="shrink-0 bg-blue-950/20 border-b border-blue-900/20 px-6 py-3 flex items-center justify-between gap-4">
+        <p className="text-[12px] text-blue-300">Submit your first deliverable to begin the review process.</p>
+        <Button onClick={onSubmit} size="sm" className="shrink-0 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs gap-1.5">
+          <UploadCloud className="w-3.5 h-3.5" />Submit V1
+        </Button>
+      </div>
+    );
+  }
+
+  return null;
+}
+
+/* ─── Right sidebar (worker) ─────────────────────────────────────────────── */
+
+function WorkerSidebar({
+  project,
+  submissions,
+  openRevisions,
+  onSubmit,
+  canSubmit,
+}: {
+  project: any;
+  submissions: SubmissionWithRevisions[];
+  openRevisions: RevisionRequest[];
+  onSubmit: () => void;
+  canSubmit: boolean;
+}) {
+  const latestSub = submissions[submissions.length - 1];
+  const nextVersion = submissions.length + 1;
+
+  const nearestDeadline = (() => {
+    const revDue = openRevisions
+      .filter((r) => r.dueDate)
+      .map((r) => new Date(r.dueDate!))
+      .sort((a, b) => a.getTime() - b.getTime())[0];
+    if (revDue) return revDue;
+    return new Date(project.deadline);
+  })();
 
   return (
-    <div className="space-y-0">
-      {/* Project claimed anchor */}
-      <div className="flex gap-4 pb-6 relative">
-        <div className="absolute left-[19px] top-10 bottom-0 w-px bg-border" />
-        <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-border z-10">
-          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-        </div>
-        <div className="flex-1 min-w-0 pt-2">
-          <p className="text-[13px] font-semibold text-foreground">Project Claimed</p>
-          <time className="text-[11px] text-muted-foreground">
-            {new Date(project.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-          </time>
-        </div>
-      </div>
+    <aside className="hidden lg:flex flex-col w-[260px] border-l border-border bg-zinc-950/40 overflow-y-auto shrink-0">
+      <div className="p-4 space-y-5">
+        {/* Status */}
+        <SidebarSection label="Status">
+          <ProjectStatusPill status={project.status} />
+        </SidebarSection>
 
-      {isLoading ? (
-        <div className="ml-14 space-y-3">
-          {[1, 2].map((i) => <div key={i} className="h-16 rounded-2xl bg-zinc-900 animate-pulse" />)}
-        </div>
-      ) : (
-        rounds.map((round, rIdx) => {
-          const isActive = rIdx === rounds.length - 1;
-          const roundNumber = rIdx + 1;
-          // Label the current active round
-          const roundLabel = rIdx === 0
-            ? "Initial Submission"
-            : `Revision ${rIdx}`;
-          const prevRevisionContent = rIdx > 0 ? rounds[rIdx - 1].revisionRequestContent : null;
-
-          return (
-            <div key={rIdx}>
-              {/* Round section header — shown for every round after the first, or always if there are multiple */}
-              {(rounds.length > 1 || rIdx > 0) && (
-                <div className="flex items-start gap-3 py-4 relative">
-                  <div className="absolute left-[19px] top-0 bottom-0 w-px bg-border" />
-                  <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-background border-2 border-border z-10 shrink-0">
-                    <span className="text-[11px] font-bold text-muted-foreground">{roundNumber}</span>
-                  </div>
-                  <div className="flex-1 min-w-0 pt-1">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                      {roundLabel}
-                    </p>
-                    {/* Show what was requested in the previous revision */}
-                    {prevRevisionContent && (
-                      <div className="mt-2 bg-orange-950/20 border border-orange-900/30 rounded-xl px-3 py-2">
-                        <p className="text-[10px] font-semibold text-orange-400/80 uppercase tracking-wider mb-1">Changes requested</p>
-                        <p className="text-[12px] text-orange-200/70 leading-relaxed line-clamp-3">{prevRevisionContent}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Messages in this round */}
-              {round.messages.map((msg, mIdx) => {
-                const isLast = isActive && mIdx === round.messages.length - 1;
-                const isOwn = viewerRole === "worker" ? msg.senderRole === "worker" : msg.senderRole === "admin";
-                // Skip the revision_request message itself since it's shown as the next round header
-                if (msg.type === "revision_request" && !isActive) return null;
-                return (
-                  <MessageEntry
-                    key={msg.id}
-                    msg={msg}
-                    isOwn={isOwn}
-                    viewerRole={viewerRole}
-                    showLine={!isLast}
-                  />
-                );
-              })}
-
-              {/* Empty active round prompt */}
-              {isActive && round.messages.filter((m: any) => m.type !== "revision_request").length === 0 && (
-                <div className="flex gap-4 pb-6 relative">
-                  <div className="flex-shrink-0 w-10 h-10" />
-                  <div className="flex-1 pt-3">
-                    <p className="text-[12px] text-muted-foreground italic">
-                      {viewerRole === "worker"
-                        ? rIdx === 0
-                          ? "Submit your initial work using the Submit button below."
-                          : "Address the changes above and submit your revised work."
-                        : "Waiting for the worker to submit work."}
-                    </p>
-                  </div>
-                </div>
+        {/* Submission state */}
+        <SidebarSection label="Submission">
+          {latestSub ? (
+            <div className="space-y-1">
+              <p className="text-[13px] font-medium">V{latestSub.versionNumber} — {submissionLabel(latestSub.status)}</p>
+              {openRevisions.length > 0 && (
+                <p className="text-[11px] text-orange-400/80">{openRevisions.length} open revision{openRevisions.length > 1 ? "s" : ""}</p>
               )}
             </div>
-          );
-        })
-      )}
+          ) : (
+            <p className="text-[12px] text-muted-foreground">No submissions yet</p>
+          )}
+        </SidebarSection>
 
-      <div ref={bottomRef} />
-    </div>
+        {/* Next deadline */}
+        <SidebarSection label="Next Deadline">
+          <p className="text-[13px]">{nearestDeadline.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
+        </SidebarSection>
+
+        {/* Payout */}
+        <SidebarSection label="Fixed Payout">
+          <p className="text-[15px] font-semibold">${project.price}</p>
+        </SidebarSection>
+
+        {/* Deliverables */}
+        {project.deliverables && (
+          <SidebarSection label="Deliverables">
+            <p className="text-[12px] text-muted-foreground leading-relaxed">{project.deliverables}</p>
+          </SidebarSection>
+        )}
+
+        {/* Open revisions */}
+        {openRevisions.length > 0 && (
+          <SidebarSection label="Open Revisions">
+            <div className="space-y-2">
+              {openRevisions.map((rr) => (
+                <div key={rr.id} className="flex items-start gap-2">
+                  <span className="text-[10px] font-bold text-orange-400 shrink-0 mt-0.5">R{rr.revisionNumber}</span>
+                  <span className="text-[11px] text-muted-foreground leading-snug">{rr.title}</span>
+                </div>
+              ))}
+            </div>
+          </SidebarSection>
+        )}
+
+        {/* Latest files */}
+        {latestSub && latestSub.files.length > 0 && (
+          <SidebarSection label="Latest Files">
+            <div className="space-y-1.5">
+              {latestSub.files.map((f) => (
+                <a key={f.url} href={f.url} target="_blank" rel="noreferrer"
+                  className="flex items-center gap-1.5 text-[11px] text-blue-400 hover:text-blue-300 transition-colors truncate">
+                  <Paperclip className="w-3 h-3 shrink-0" />{f.name}
+                </a>
+              ))}
+            </div>
+          </SidebarSection>
+        )}
+
+        {/* Submit button */}
+        {canSubmit && (
+          <Button onClick={onSubmit} size="sm" className="w-full rounded-xl gap-1.5">
+            <UploadCloud className="w-3.5 h-3.5" />Submit V{nextVersion}
+          </Button>
+        )}
+      </div>
+    </aside>
   );
 }
 
-function MessageEntry({
-  msg,
-  isOwn,
-  viewerRole,
-  showLine,
+/* ─── Submit deliverable modal ───────────────────────────────────────────── */
+
+function SubmitDeliverableModal({
+  open, onClose, onSubmit, isPending, nextVersion, openRevisions,
 }: {
-  msg: any;
-  isOwn: boolean;
-  viewerRole: "worker" | "admin";
-  showLine: boolean;
+  open: boolean;
+  onClose: () => void;
+  onSubmit: (data: { notes: string; files: Array<{ url: string; name: string }>; addressedRevisionIds: number[] }) => void;
+  isPending: boolean;
+  nextVersion: number;
+  openRevisions: RevisionRequest[];
 }) {
-  const isSubmission = msg.type === "submission";
-  const isRevRequest = msg.type === "revision_request";
-  const isSystem = msg.senderId === "system";
+  const [notes, setNotes] = useState("");
+  const [files, setFiles] = useState<Array<{ url: string; name: string }>>([]);
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [urlInput, setUrlInput] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const icon = isSubmission ? (
-    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
-  ) : isRevRequest ? (
-    <AlertCircle className="w-4 h-4 text-orange-400" />
-  ) : (
-    <div className={`w-2.5 h-2.5 rounded-full ${isSystem ? "bg-zinc-500" : isOwn ? "bg-blue-400" : "bg-zinc-400"}`} />
-  );
+  useEffect(() => {
+    if (open) {
+      setNotes(""); setFiles([]); setSelectedIds([]); setUrlInput("");
+    }
+  }, [open]);
 
-  const label = isSubmission
-    ? "Work Submitted"
-    : isRevRequest
-    ? "Revision Requested"
-    : isSystem
-    ? "ZedEngine"
-    : isOwn
-    ? "You"
-    : viewerRole === "worker"
-    ? "Admin"
-    : "Worker";
+  // Auto-select all open revisions
+  useEffect(() => {
+    if (open) setSelectedIds(openRevisions.map((r) => r.id));
+  }, [open, openRevisions.length]);
 
-  const bubbleClass = isSubmission
-    ? "bg-emerald-950/40 border border-emerald-900/30"
-    : isRevRequest
-    ? "bg-orange-950/30 border border-orange-900/30"
-    : isSystem
-    ? "bg-zinc-900/60 border border-zinc-800"
-    : isOwn
-    ? "bg-blue-950/40 border border-blue-900/30"
-    : "bg-zinc-900";
+  const handleFileUpload = async (picked: File) => {
+    setUploading(true);
+    try {
+      const role = localStorage.getItem("zedengine_role") ?? "worker";
+      const form = new FormData();
+      form.append("file", picked);
+      const res = await fetch("/api/upload", { method: "POST", headers: { "X-Role": role }, body: form });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setFiles((prev) => [...prev, { url: data.url, name: data.fileName ?? picked.name }]);
+    } catch {
+      alert("Upload failed.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
-  const fileUrl = msg.fileUrl;
-  const isImage = fileUrl && isImageUrl(fileUrl);
+  const addUrlFile = () => {
+    const url = urlInput.trim();
+    if (!url) return;
+    const name = url.split("/").pop() ?? url;
+    setFiles((prev) => [...prev, { url, name }]);
+    setUrlInput("");
+  };
+
+  const toggleRevision = (id: number) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+
+  const handleSubmit = () => {
+    onSubmit({ notes, files, addressedRevisionIds: selectedIds });
+  };
 
   return (
-    <div className="flex gap-4 pb-6 relative">
-      {showLine && <div className="absolute left-[19px] top-10 bottom-0 w-px bg-border" />}
-      <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-border z-10">
-        {icon}
-      </div>
-      <div className="flex-1 min-w-0 pt-1.5">
-        <div className="flex items-baseline justify-between gap-2 mb-2">
-          <p className="text-[13px] font-semibold text-foreground/80">{label}</p>
-          <time className="text-[11px] text-muted-foreground whitespace-nowrap shrink-0">
-            {new Date(msg.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
-          </time>
-        </div>
-        <div className={`rounded-2xl p-4 ${bubbleClass}`}>
-          {isSubmission && <p className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider mb-2">Submission</p>}
-          {isRevRequest && <p className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider mb-2">Revision Request</p>}
-          {msg.content && <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>}
-          {isImage ? (
-            <a href={fileUrl} target="_blank" rel="noreferrer" className="mt-3 block">
-              <img
-                src={fileUrl}
-                alt={msg.fileName ?? "Attachment"}
-                className="max-h-64 rounded-xl object-cover border border-border hover:opacity-90 transition-opacity"
+    <Dialog open={open} onOpenChange={onClose}>
+      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Submit Deliverable — V{nextVersion}</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-5 py-2">
+          {/* Files */}
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Files</p>
+            <div className="space-y-2">
+              {files.map((f, i) => {
+                const img = isImageUrl(f.url);
+                return (
+                  <div key={i} className="flex items-center gap-2 px-3 py-2 bg-zinc-900 rounded-xl border border-zinc-800">
+                    {img ? (
+                      <img src={f.url} alt={f.name} className="w-8 h-8 rounded object-cover shrink-0" />
+                    ) : (
+                      <Paperclip className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    )}
+                    <span className="text-xs flex-1 truncate">{f.name}</span>
+                    <button onClick={() => setFiles((p) => p.filter((_, idx) => idx !== i))} className="text-muted-foreground hover:text-foreground">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-2 mt-2">
+              <Button type="button" variant="outline" size="sm" className="rounded-xl gap-1.5 flex-1" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                {uploading
+                  ? <div className="w-3.5 h-3.5 rounded-full border-2 border-muted border-t-foreground animate-spin" />
+                  : <Image className="w-3.5 h-3.5" />
+                }
+                Upload File
+              </Button>
+            </div>
+
+            <div className="flex gap-2 mt-2">
+              <Input
+                placeholder="Or paste a link (Dropbox, Drive, WeTransfer…)"
+                value={urlInput}
+                onChange={(e) => setUrlInput(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && addUrlFile()}
+                className="rounded-xl text-xs h-9"
               />
-            </a>
-          ) : fileUrl ? (
-            <a href={fileUrl} target="_blank" rel="noreferrer" className="mt-2 flex items-center gap-1.5 text-xs text-blue-400 hover:text-blue-300 transition-colors">
-              <Paperclip className="w-3 h-3" />{msg.fileName || "Attachment"}
-            </a>
-          ) : null}
+              <Button type="button" variant="outline" size="sm" className="rounded-xl shrink-0" onClick={addUrlFile} disabled={!urlInput.trim()}>
+                Add
+              </Button>
+            </div>
+          </div>
+
+          {/* Notes */}
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Notes</p>
+            <Textarea
+              placeholder="Describe what you've done, choices made, or anything the admin should know…"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="rounded-xl text-sm h-28"
+            />
+          </div>
+
+          {/* Addressed revisions */}
+          {openRevisions.length > 0 && (
+            <div>
+              <p className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                This submission addresses:
+              </p>
+              <div className="space-y-2">
+                {openRevisions.map((rr) => (
+                  <label key={rr.id} className="flex items-start gap-3 cursor-pointer p-2 rounded-xl hover:bg-zinc-900 transition-colors">
+                    <Checkbox
+                      checked={selectedIds.includes(rr.id)}
+                      onCheckedChange={() => toggleRevision(rr.id)}
+                      className="mt-0.5"
+                    />
+                    <div>
+                      <p className="text-[12px] font-medium">
+                        <span className="text-orange-400 font-bold">R{rr.revisionNumber}</span>: {rr.title}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2">{rr.requestedChanges}</p>
+                    </div>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
-      </div>
-    </div>
+
+        <DialogFooter className="gap-2">
+          <Button variant="ghost" onClick={onClose} className="rounded-xl">Cancel</Button>
+          <Button
+            onClick={handleSubmit}
+            disabled={isPending || files.length === 0}
+            className="rounded-xl gap-1.5"
+            data-testid="button-submit-deliverable"
+          >
+            <UploadCloud className="w-4 h-4" />
+            Submit V{nextVersion} for Review
+          </Button>
+        </DialogFooter>
+
+        <input ref={fileInputRef} type="file" accept="image/*,.pdf,.zip,.stl,.obj,.fbx" className="hidden"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) { e.target.value = ""; handleFileUpload(f); } }} />
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/* ─── Milestone list ────────────────────────────────────────────────────── */
+/* ─── Milestone list ─────────────────────────────────────────────────────── */
 
 function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueDate: string }> }) {
   return (
@@ -521,16 +710,39 @@ function MilestoneList({ milestones }: { milestones: Array<{ title: string; dueD
   );
 }
 
-/* ─── Primitive components ──────────────────────────────────────────────── */
+/* ─── Shared atoms ───────────────────────────────────────────────────────── */
 
-function TabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+function submissionLabel(status: string) {
+  return { pending_review: "In Review", revisions_requested: "Revisions Requested", approved: "Approved" }[status] ?? status;
+}
+
+function ProjectStatusPill({ status }: { status: string }) {
+  const map: Record<string, { label: string; cls: string }> = {
+    claimed: { label: "In Progress", cls: "bg-blue-900/30 text-blue-300" },
+    needs_review: { label: "In Review", cls: "bg-amber-900/30 text-amber-300" },
+    revisions_requested: { label: "Revisions Requested", cls: "bg-orange-900/30 text-orange-300" },
+    approved: { label: "Approved", cls: "bg-emerald-900/30 text-emerald-300" },
+    complete: { label: "Complete", cls: "bg-emerald-900/30 text-emerald-300" },
+    paid: { label: "Paid", cls: "bg-zinc-800 text-zinc-400" },
+  };
+  const { label, cls } = map[status] ?? { label: status, cls: "bg-zinc-800 text-zinc-400" };
+  return <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${cls}`}>{label}</span>;
+}
+
+function SidebarSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <button
-      onClick={onClick}
-      className={`flex items-center gap-1.5 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors ${
-        active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-      }`}
-    >
+    <div>
+      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-1.5">{label}</p>
+      {children}
+    </div>
+  );
+}
+
+function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+  return (
+    <button onClick={onClick} className={`flex items-center gap-1.5 px-3 py-3 text-[13px] font-medium border-b-2 transition-colors ${
+      active ? "border-foreground text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+    }`}>
       {icon}{label}
     </button>
   );
@@ -560,5 +772,19 @@ function TextBlock({ label, value, pre = false }: { label: string; value: string
       <p className="text-sm font-medium mb-2 text-foreground/80">{label}</p>
       <p className={`text-sm text-muted-foreground leading-relaxed ${pre ? "whitespace-pre-wrap" : ""}`}>{value}</p>
     </div>
+  );
+}
+
+function Spinner() {
+  return (
+    <div className="flex-1 flex items-center justify-center py-32">
+      <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
+    </div>
+  );
+}
+
+function NotFound() {
+  return (
+    <div className="flex-1 flex items-center justify-center py-32 text-muted-foreground text-sm">Project not found.</div>
   );
 }
