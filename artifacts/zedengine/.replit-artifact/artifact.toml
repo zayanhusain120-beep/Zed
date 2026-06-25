@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/"
+title = "ZedEngine"
+version = "1.0.0"
+id = "artifacts/zedengine"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23544
+
+[services.development]
+run = "pnpm --filter @workspace/zedengine run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/zedengine", "run", "build" ]
+publicDir = "artifacts/zedengine/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23544"
+BASE_PATH = "/"

@@ -1,0 +1,2 @@
+- [Clerk React version](clerk-react-version.md) — @clerk/react@5.x has a broken dist; always use @clerk/react@6.x with @clerk/shared@4.x.
+- [Clerk auth query gating](clerk-auth-query-gating.md) — Gate useGetMe (and all auth-required queries) on useAuth().isSignedIn to avoid 401 retry loops when signed out.
