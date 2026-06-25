@@ -3,12 +3,25 @@ import { useParams, useLocation, Link } from "wouter";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useGetProject, getGetProjectQueryKey, useCreateProject, useUpdateProject } from "@workspace/api-client-react";
+import {
+  useGetProject,
+  getGetProjectQueryKey,
+  useCreateProject,
+  useUpdateProject,
+  getListProjectsQueryKey,
+} from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
 import { ArrowLeft, Plus, X } from "lucide-react";
 
@@ -22,8 +35,10 @@ const formSchema = z.object({
   price: z.coerce.number().min(1, "Price must be greater than 0"),
   deadline: z.string().min(1, "Deadline is required"),
   coverImage: z.string().optional(),
-  referenceImages: z.array(z.object({ url: z.string() })).optional()
+  referenceImages: z.array(z.object({ url: z.string() })).optional(),
 });
+
+type FormValues = z.infer<typeof formSchema>;
 
 export function AdminProjectForm() {
   const { id } = useParams();
@@ -33,14 +48,14 @@ export function AdminProjectForm() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: project, isLoading: isProjectLoading } = useGetProject(projectId, { 
-    query: { enabled: isEditing, queryKey: getGetProjectQueryKey(projectId) } 
+  const { data: project, isLoading: isProjectLoading } = useGetProject(projectId, {
+    query: { enabled: isEditing, queryKey: getGetProjectQueryKey(projectId) },
   });
 
   const createMutation = useCreateProject();
   const updateMutation = useUpdateProject();
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       title: "",
@@ -50,15 +65,15 @@ export function AdminProjectForm() {
       resources: "",
       deliverables: "",
       price: 100,
-      deadline: new Date().toISOString().split('T')[0],
+      deadline: new Date().toISOString().split("T")[0],
       coverImage: "",
-      referenceImages: []
-    }
+      referenceImages: [],
+    },
   });
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
-    name: "referenceImages"
+    name: "referenceImages",
   });
 
   useEffect(() => {
@@ -71,166 +86,301 @@ export function AdminProjectForm() {
         resources: project.resources || "",
         deliverables: project.deliverables || "",
         price: project.price,
-        deadline: new Date(project.deadline).toISOString().split('T')[0],
+        deadline: new Date(project.deadline).toISOString().split("T")[0],
         coverImage: project.coverImage || "",
-        referenceImages: project.referenceImages?.map(url => ({ url })) || []
+        referenceImages: project.referenceImages?.map((url) => ({ url })) || [],
       });
     }
   }, [isEditing, project, form]);
 
-  const onSubmit = (values: z.infer<typeof formSchema>) => {
+  const onSubmit = (values: FormValues) => {
     const payload = {
       ...values,
-      referenceImages: values.referenceImages?.map(f => f.url).filter(Boolean) || []
+      referenceImages: values.referenceImages?.map((f) => f.url).filter(Boolean) || [],
     };
 
     if (isEditing) {
-      updateMutation.mutate({ id: projectId, data: payload }, {
-        onSuccess: () => {
-          toast({ title: "Project updated successfully" });
-          queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-          setLocation(`/admin/projects/${projectId}`);
-        }
-      });
+      updateMutation.mutate(
+        { id: projectId, data: payload },
+        {
+          onSuccess: () => {
+            toast({ title: "Project updated" });
+            queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+            queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+            setLocation(`/admin/projects/${projectId}`);
+          },
+          onError: () => toast({ title: "Failed to update", variant: "destructive" }),
+        },
+      );
     } else {
-      createMutation.mutate({ data: payload }, {
-        onSuccess: (newProject) => {
-          toast({ title: "Project created successfully" });
-          setLocation(`/admin/projects/${newProject.id}`);
-        }
-      });
+      createMutation.mutate(
+        { data: payload },
+        {
+          onSuccess: (newProject) => {
+            toast({ title: "Project created" });
+            queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+            setLocation(`/admin/projects/${newProject.id}`);
+          },
+          onError: () => toast({ title: "Failed to create", variant: "destructive" }),
+        },
+      );
     }
   };
 
-  if (isEditing && isProjectLoading) return <div className="min-h-screen flex items-center justify-center"><div className="animate-pulse w-8 h-8 bg-primary"></div></div>;
+  if (isEditing && isProjectLoading) {
+    return (
+      <div className="flex items-center justify-center py-32">
+        <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
+      </div>
+    );
+  }
+
+  const isBusy = createMutation.isPending || updateMutation.isPending;
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-20">
-      <header className="px-8 py-4 border-b border-border flex items-center bg-card">
-        <Button asChild variant="ghost" size="sm" className="gap-2 mr-4" data-testid="button-back">
-          <Link href={isEditing ? `/admin/projects/${projectId}` : "/admin"}><ArrowLeft className="w-4 h-4" /> Back</Link>
-        </Button>
-        <h1 className="text-xl font-bold font-mono uppercase tracking-tight">{isEditing ? 'Edit Project' : 'New Project'}</h1>
-      </header>
+    <div className="min-h-full">
+      {/* Page header */}
+      <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-4 flex items-center gap-3">
+        <Link href={isEditing ? `/admin/projects/${projectId}` : "/admin"}>
+          <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary">
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+        </Link>
+        <h1 className="text-[15px] font-semibold">{isEditing ? "Edit Project" : "New Project"}</h1>
+      </div>
 
-      <main className="max-w-3xl mx-auto p-8">
+      <div className="max-w-2xl mx-auto px-6 py-8 pb-20">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-            <div className="p-6 bg-card border border-border rounded-lg space-y-6">
-              <h2 className="text-lg font-bold font-mono uppercase tracking-tight border-b border-border pb-2">Basic Info</h2>
-              
-              <FormField control={form.control} name="title" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Project Title</FormLabel>
-                  <FormControl><Input {...field} data-testid="input-title" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+            {/* Basic info */}
+            <Section title="Basic Info">
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Project Title</FormLabel>
+                    <FormControl>
+                      <Input {...field} data-testid="input-title" className="rounded-xl" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="price" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Fixed Price ($)</FormLabel>
-                    <FormControl><Input type="number" {...field} data-testid="input-price" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="deadline" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Deadline (Date)</FormLabel>
-                    <FormControl><Input type="date" {...field} data-testid="input-deadline" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+                <FormField
+                  control={form.control}
+                  name="price"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Fixed Price ($)</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...field} data-testid="input-price" className="rounded-xl" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="deadline"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Deadline</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} data-testid="input-deadline" className="rounded-xl" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
-              <FormField control={form.control} name="description" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Short Description</FormLabel>
-                  <FormControl><Textarea {...field} className="h-20" data-testid="input-description" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </div>
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Short Description</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        className="h-20 rounded-xl"
+                        data-testid="input-description"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </Section>
 
-            <div className="p-6 bg-card border border-border rounded-lg space-y-6">
-              <h2 className="text-lg font-bold font-mono uppercase tracking-tight border-b border-border pb-2">Requirements</h2>
-              
-              <FormField control={form.control} name="instructions" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Detailed Instructions</FormLabel>
-                  <FormControl><Textarea {...field} className="h-40 font-mono text-sm" data-testid="input-instructions" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+            {/* Requirements */}
+            <Section title="Requirements">
+              <FormField
+                control={form.control}
+                name="instructions"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Detailed Instructions</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        {...field}
+                        className="h-36 font-mono text-sm rounded-xl"
+                        data-testid="input-instructions"
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="sizeRequirements" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Size/Polycount Limits</FormLabel>
-                    <FormControl><Textarea {...field} data-testid="input-size" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="deliverables" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Required Deliverables (Formats)</FormLabel>
-                    <FormControl><Textarea {...field} data-testid="input-deliverables" /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+                <FormField
+                  control={form.control}
+                  name="deliverables"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Required Deliverables</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} className="rounded-xl" data-testid="input-deliverables" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="sizeRequirements"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Size / Polycount Limits</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} className="rounded-xl" data-testid="input-size" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
               </div>
 
-              <FormField control={form.control} name="resources" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Resources (Links, Base meshes)</FormLabel>
-                  <FormControl><Textarea {...field} data-testid="input-resources" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </div>
+              <FormField
+                control={form.control}
+                name="resources"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Resources (links, base meshes)</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} className="rounded-xl" data-testid="input-resources" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </Section>
 
-            <div className="p-6 bg-card border border-border rounded-lg space-y-6">
-              <h2 className="text-lg font-bold font-mono uppercase tracking-tight border-b border-border pb-2">Media</h2>
-              
-              <FormField control={form.control} name="coverImage" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Cover Image URL</FormLabel>
-                  <FormControl><Input {...field} data-testid="input-cover" /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+            {/* Media */}
+            <Section title="Media">
+              <FormField
+                control={form.control}
+                name="coverImage"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Cover Image URL</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="https://…" data-testid="input-cover" className="rounded-xl" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
 
               <div>
-                <div className="flex justify-between items-center mb-4">
-                  <FormLabel>Reference Images</FormLabel>
-                  <Button type="button" variant="outline" size="sm" onClick={() => append({ url: "" })}><Plus className="w-4 h-4 mr-2"/> Add Image URL</Button>
+                <div className="flex justify-between items-center mb-3">
+                  <p className="text-sm font-medium leading-none">Reference Images</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl gap-1.5 h-8"
+                    onClick={() => append({ url: "" })}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Image
+                  </Button>
                 </div>
-                <div className="space-y-3">
+                <div className="space-y-2">
                   {fields.map((field, index) => (
                     <div key={field.id} className="flex gap-2">
-                      <FormField control={form.control} name={`referenceImages.${index}.url`} render={({ field }) => (
-                        <FormItem className="flex-1">
-                          <FormControl><Input {...field} placeholder="https://..." data-testid={`input-ref-${index}`} /></FormControl>
-                        </FormItem>
-                      )} />
-                      <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}><X className="w-4 h-4"/></Button>
+                      <FormField
+                        control={form.control}
+                        name={`referenceImages.${index}.url`}
+                        render={({ field }) => (
+                          <FormItem className="flex-1">
+                            <FormControl>
+                              <Input
+                                {...field}
+                                placeholder="https://…"
+                                data-testid={`input-ref-${index}`}
+                                className="rounded-xl"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="shrink-0 rounded-xl"
+                        onClick={() => remove(index)}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
                     </div>
                   ))}
-                  {fields.length === 0 && <p className="text-sm text-muted-foreground italic">No reference images added.</p>}
+                  {fields.length === 0 && (
+                    <p className="text-sm text-muted-foreground">No reference images added.</p>
+                  )}
                 </div>
               </div>
-            </div>
+            </Section>
 
-            <div className="flex justify-end gap-4">
-              <Button type="button" variant="ghost" onClick={() => setLocation(isEditing ? `/admin/projects/${projectId}` : "/admin")}>Cancel</Button>
-              <Button type="submit" size="lg" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-save-project">
-                {isEditing ? "Save Changes" : "Create Project"}
+            {/* Actions */}
+            <div className="flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                className="rounded-xl"
+                onClick={() => setLocation(isEditing ? `/admin/projects/${projectId}` : "/admin")}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="lg"
+                className="rounded-xl px-8"
+                disabled={isBusy}
+                data-testid="button-save-project"
+              >
+                {isBusy ? "Saving…" : isEditing ? "Save Changes" : "Create Project"}
               </Button>
             </div>
           </form>
         </Form>
-      </main>
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="bg-zinc-900 rounded-2xl p-6 space-y-5">
+      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border pb-3">
+        {title}
+      </h2>
+      {children}
     </div>
   );
 }

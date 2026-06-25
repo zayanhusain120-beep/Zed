@@ -1,21 +1,22 @@
-import { useParams, Link } from "wouter";
+import { useParams, Link, useLocation } from "wouter";
 import {
   useGetProject,
   getGetProjectQueryKey,
   useClaimProject,
+  useUnclaimProject,
   useListMessages,
   getListMessagesQueryKey,
   useCreateMessage,
+  getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Textarea } from "@/components/ui/textarea";
-import { Input } from "@/components/ui/input";
 import { useState, useRef, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, CheckCircle2, Send, Paperclip, AlertCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Paperclip, AlertCircle } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
+import { ComposeBar } from "@/components/compose-bar";
 
 export function WorkerProjectDetail() {
   const { id } = useParams();
@@ -52,6 +53,7 @@ export function WorkerProjectDetail() {
           toast({ title: "Project claimed" });
           queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
           queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
         },
       },
     );
@@ -84,7 +86,6 @@ function ProductView({
 
   return (
     <div className="min-h-full">
-      {/* Back */}
       <div className="px-8 pt-6">
         <Link href="/dashboard">
           <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -96,12 +97,10 @@ function ProductView({
 
       <div className="max-w-5xl mx-auto px-8 pt-6 pb-20">
         <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12">
-          {/* Left: images */}
           <div>
             <ImageViewer images={allImages} alt={project.title} />
           </div>
 
-          {/* Right: details */}
           <div className="space-y-6">
             <div>
               <p className="text-sm text-muted-foreground mb-1 font-medium">3D Modeling Project</p>
@@ -114,7 +113,15 @@ function ProductView({
             </div>
 
             <div className="bg-zinc-900 rounded-2xl p-4 space-y-3">
-              <Row label="Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" })} />
+              <Row
+                label="Deadline"
+                value={new Date(project.deadline).toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })}
+              />
               {project.deliverables && <Row label="Deliverables" value={project.deliverables} />}
               {project.sizeRequirements && <Row label="Size" value={project.sizeRequirements} />}
             </div>
@@ -179,40 +186,56 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
   });
 
   const createMessage = useCreateMessage();
+  const unclaimMutation = useUnclaimProject();
   const queryClient = useQueryClient();
-  const [content, setContent] = useState("");
-  const [fileUrl, setFileUrl] = useState("");
-  const [showFile, setShowFile] = useState(false);
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const handleSend = (type: "text" | "submission") => {
-    if (!content.trim() && !fileUrl.trim()) return;
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
+    queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+  };
+
+  const handleSendText = (content: string, fileUrl?: string, fileName?: string) => {
     createMessage.mutate(
+      { id: projectId, data: { content, type: "text", fileUrl, fileName } },
       {
-        id: projectId,
-        data: {
-          content,
-          type,
-          fileUrl: fileUrl || undefined,
-          fileName: fileUrl ? fileUrl.split("/").pop() : undefined,
-        },
+        onSuccess: invalidateAll,
+        onError: () => toast({ title: "Failed to send", variant: "destructive" }),
       },
+    );
+  };
+
+  const handleSubmitWork = (content: string, fileUrl?: string, fileName?: string) => {
+    createMessage.mutate(
+      { id: projectId, data: { content, type: "submission", fileUrl, fileName } },
       {
         onSuccess: () => {
-          setContent("");
-          setFileUrl("");
-          setShowFile(false);
-          queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(projectId) });
-          if (type === "submission") {
-            queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
-          }
+          invalidateAll();
+          toast({ title: "Work submitted!" });
         },
-        onError: () => toast({ title: "Failed to send", variant: "destructive" }),
+        onError: () => toast({ title: "Failed to submit", variant: "destructive" }),
+      },
+    );
+  };
+
+  const handleDrop = () => {
+    if (!confirm("Drop this project? It will return to the available pool.")) return;
+    unclaimMutation.mutate(
+      { id: projectId },
+      {
+        onSuccess: () => {
+          toast({ title: "Project dropped" });
+          queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+          setLocation("/dashboard");
+        },
+        onError: () => toast({ title: "Failed to drop project", variant: "destructive" }),
       },
     );
   };
@@ -225,7 +248,13 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
     paid: "Paid",
   };
 
+  const canCompose =
+    project.status === "claimed" ||
+    project.status === "submitted" ||
+    project.status === "revision";
+
   const canSubmit = project.status === "claimed" || project.status === "revision";
+  const canDrop = project.status === "claimed";
 
   return (
     <div className="min-h-full flex flex-col">
@@ -256,16 +285,25 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
           >
             {project.status}
           </Badge>
+          {canDrop && (
+            <button
+              onClick={handleDrop}
+              disabled={unclaimMutation.isPending}
+              className="text-[11px] text-destructive/60 hover:text-destructive transition-colors disabled:opacity-40"
+              data-testid="button-drop-project"
+            >
+              Drop
+            </button>
+          )}
         </div>
       </div>
 
       {/* Timeline */}
-      <div className="flex-1 max-w-2xl mx-auto w-full px-6 py-8">
+      <div className="flex-1 max-w-2xl mx-auto w-full px-6 py-8 pb-4">
         <div className="relative">
-          {/* Vertical line */}
           <div className="absolute left-[19px] top-8 bottom-0 w-px bg-border" />
 
-          {/* ── Entry 0: Project Accepted ── */}
+          {/* Entry 0: Project Accepted */}
           <TimelineEntry
             icon={<CheckCircle2 className="w-4 h-4 text-emerald-400" />}
             label="Project Accepted"
@@ -274,11 +312,7 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
           >
             <div className="bg-zinc-900 rounded-2xl p-5 space-y-4 mt-2">
               <div className="grid grid-cols-2 gap-4">
-                <InfoBlock
-                  label="Payout"
-                  value={`$${project.price}`}
-                  valueClass="text-lg font-semibold"
-                />
+                <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-lg font-semibold" />
                 <InfoBlock
                   label="Deadline"
                   value={new Date(project.deadline).toLocaleDateString("en-US", {
@@ -289,9 +323,7 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
                   valueClass="text-lg font-semibold"
                 />
               </div>
-              {project.deliverables && (
-                <InfoBlock label="Deliverables" value={project.deliverables} />
-              )}
+              {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
               {project.sizeRequirements && (
                 <InfoBlock label="Size Requirements" value={project.sizeRequirements} />
               )}
@@ -301,7 +333,7 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
             </div>
           </TimelineEntry>
 
-          {/* ── Messages ── */}
+          {/* Messages */}
           {isLoading ? (
             <div className="ml-10 mt-6 space-y-4">
               {[1, 2].map((i) => (
@@ -315,7 +347,9 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
                 <TimelineEntry
                   key={msg.id}
                   icon={
-                    msg.type === "revision_request" ? (
+                    msg.type === "submission" ? (
+                      <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                    ) : msg.type === "revision_request" ? (
                       <AlertCircle className="w-4 h-4 text-orange-400" />
                     ) : (
                       <div
@@ -338,12 +372,19 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
                     className={`rounded-2xl p-4 mt-2 ${
                       isWorker
                         ? "bg-blue-950/40 border border-blue-900/30"
+                        : msg.type === "revision_request"
+                        ? "bg-orange-950/30 border border-orange-900/30"
                         : "bg-zinc-900"
                     }`}
                   >
                     {msg.type === "submission" && (
                       <p className="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider mb-2">
                         Submission
+                      </p>
+                    )}
+                    {msg.type === "revision_request" && (
+                      <p className="text-[11px] font-semibold text-orange-400 uppercase tracking-wider mb-2">
+                        Revision Request
                       </p>
                     )}
                     <p className="text-sm leading-relaxed whitespace-pre-wrap">{msg.content}</p>
@@ -369,78 +410,13 @@ function TimelineView({ project, projectId }: { project: any; projectId: number 
       </div>
 
       {/* Compose bar */}
-      {(project.status === "claimed" ||
-        project.status === "submitted" ||
-        project.status === "revision") && (
-        <div className="sticky bottom-0 border-t border-border bg-background/95 backdrop-blur px-6 py-4">
-          <div className="max-w-2xl mx-auto space-y-2">
-            {showFile && (
-              <Input
-                placeholder="File URL (Dropbox, Drive, etc.)"
-                value={fileUrl}
-                onChange={(e) => setFileUrl(e.target.value)}
-                className="text-sm rounded-xl bg-zinc-900 border-zinc-800"
-                data-testid="input-file-url"
-              />
-            )}
-            <div className="flex items-end gap-2">
-              <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5">
-                <Textarea
-                  placeholder={canSubmit ? "Message or submission notes…" : "Message admin…"}
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="min-h-0 h-auto border-0 bg-transparent p-0 resize-none focus-visible:ring-0 text-sm leading-relaxed"
-                  rows={1}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSend("text");
-                    }
-                  }}
-                  data-testid="textarea-message"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <button
-                  onClick={() => setShowFile((s) => !s)}
-                  className={`p-2 rounded-xl border transition-colors text-muted-foreground hover:text-foreground ${showFile ? "bg-secondary border-border" : "border-transparent hover:bg-secondary"}`}
-                >
-                  <Paperclip className="w-4 h-4" />
-                </button>
-                {canSubmit ? (
-                  <button
-                    onClick={() => handleSend("submission")}
-                    disabled={!fileUrl.trim() || createMessage.isPending}
-                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-xs font-medium transition-colors"
-                    data-testid="button-submit-work"
-                    title="Submit work"
-                  >
-                    Submit
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => handleSend("text")}
-                    disabled={!content.trim() || createMessage.isPending}
-                    className="p-2 rounded-xl bg-foreground text-background disabled:opacity-40 transition-colors"
-                    data-testid="button-send-message"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                )}
-                {canSubmit && (
-                  <button
-                    onClick={() => handleSend("text")}
-                    disabled={!content.trim() || createMessage.isPending}
-                    className="p-2 rounded-xl bg-foreground text-background disabled:opacity-40 transition-colors"
-                    data-testid="button-send-message"
-                  >
-                    <Send className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+      {canCompose && (
+        <ComposeBar
+          mode="worker"
+          isPending={createMessage.isPending}
+          onSendText={handleSendText}
+          onSubmitWork={canSubmit ? handleSubmitWork : undefined}
+        />
       )}
     </div>
   );
@@ -461,11 +437,9 @@ function TimelineEntry({
 }) {
   return (
     <div className="flex gap-4 pb-8 relative">
-      {/* Dot / icon */}
       <div className="flex-shrink-0 w-10 h-10 flex items-center justify-center rounded-full bg-zinc-900 border border-border z-10">
         {icon}
       </div>
-      {/* Content */}
       <div className="flex-1 min-w-0 pt-2">
         <div className="flex items-baseline justify-between gap-2 mb-1">
           <p className={`text-[13px] font-semibold ${accent ? "text-foreground" : "text-foreground/80"}`}>
