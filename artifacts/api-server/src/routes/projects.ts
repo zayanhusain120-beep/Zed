@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
-import { getAuth } from "@clerk/express";
-import { eq, and, count, sum } from "drizzle-orm";
-import { db, projectsTable, usersTable } from "@workspace/db";
+import { eq, and } from "drizzle-orm";
+import { db, projectsTable } from "@workspace/db";
 import {
   ListProjectsQueryParams,
   ListProjectsResponse,
@@ -26,14 +25,19 @@ import {
 
 const router: IRouter = Router();
 
-function requireAuth(req: any, res: any, next: any) {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
+function getRole(req: any): "worker" | "admin" | null {
+  const role = req.headers["x-role"];
+  if (role === "worker" || role === "admin") return role;
+  return null;
+}
+
+function requireRole(req: any, res: any, next: any) {
+  const role = getRole(req);
+  if (!role) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  req.userId = userId;
+  req.userRole = role;
   next();
 }
 
@@ -47,16 +51,14 @@ function serializeProject(p: typeof projectsTable.$inferSelect) {
   };
 }
 
-router.get("/projects", requireAuth, async (req: any, res): Promise<void> => {
+router.get("/projects", requireRole, async (req: any, res): Promise<void> => {
   const query = ListProjectsQueryParams.safeParse(req.query);
   if (!query.success) {
     res.status(400).json({ error: query.error.message });
     return;
   }
 
-  let dbQuery = db.select().from(projectsTable);
   const conditions = [];
-
   if (query.data.status) {
     conditions.push(eq(projectsTable.status, query.data.status));
   }
@@ -64,14 +66,20 @@ router.get("/projects", requireAuth, async (req: any, res): Promise<void> => {
     conditions.push(eq(projectsTable.claimedBy, query.data.claimedBy));
   }
 
-  const projects = conditions.length > 0
-    ? await db.select().from(projectsTable).where(and(...conditions))
-    : await db.select().from(projectsTable);
+  const projects =
+    conditions.length > 0
+      ? await db.select().from(projectsTable).where(and(...conditions))
+      : await db.select().from(projectsTable);
 
   res.json(ListProjectsResponse.parse(projects.map(serializeProject)));
 });
 
-router.post("/projects", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects", requireRole, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const parsed = CreateProjectBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -91,7 +99,7 @@ router.post("/projects", requireAuth, async (req: any, res): Promise<void> => {
   res.status(201).json(CreateProjectResponse.parse(serializeProject(project)));
 });
 
-router.get("/projects/:id", requireAuth, async (req: any, res): Promise<void> => {
+router.get("/projects/:id", requireRole, async (req: any, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = GetProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -112,7 +120,12 @@ router.get("/projects/:id", requireAuth, async (req: any, res): Promise<void> =>
   res.json(GetProjectResponse.parse(serializeProject(project)));
 });
 
-router.patch("/projects/:id", requireAuth, async (req: any, res): Promise<void> => {
+router.patch("/projects/:id", requireRole, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UpdateProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -145,7 +158,12 @@ router.patch("/projects/:id", requireAuth, async (req: any, res): Promise<void> 
   res.json(UpdateProjectResponse.parse(serializeProject(project)));
 });
 
-router.delete("/projects/:id", requireAuth, async (req: any, res): Promise<void> => {
+router.delete("/projects/:id", requireRole, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = DeleteProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -157,16 +175,13 @@ router.delete("/projects/:id", requireAuth, async (req: any, res): Promise<void>
   res.sendStatus(204);
 });
 
-router.post("/projects/:id/claim", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects/:id/claim", requireRole, async (req: any, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = ClaimProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
   }
-
-  const clerkId = req.userId as string;
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.clerkId, clerkId));
 
   const [existing] = await db
     .select()
@@ -186,8 +201,8 @@ router.post("/projects/:id/claim", requireAuth, async (req: any, res): Promise<v
   const [project] = await db
     .update(projectsTable)
     .set({
-      claimedBy: clerkId,
-      claimedByName: user?.name ?? null,
+      claimedBy: "worker",
+      claimedByName: "Worker",
       status: "claimed",
     })
     .where(eq(projectsTable.id, params.data.id))
@@ -196,7 +211,7 @@ router.post("/projects/:id/claim", requireAuth, async (req: any, res): Promise<v
   res.json(ClaimProjectResponse.parse(serializeProject(project)));
 });
 
-router.post("/projects/:id/unclaim", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects/:id/unclaim", requireRole, async (req: any, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = UnclaimProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -218,7 +233,12 @@ router.post("/projects/:id/unclaim", requireAuth, async (req: any, res): Promise
   res.json(UnclaimProjectResponse.parse(serializeProject(project)));
 });
 
-router.post("/projects/:id/approve", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects/:id/approve", requireRole, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = ApproveProjectParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -240,7 +260,12 @@ router.post("/projects/:id/approve", requireAuth, async (req: any, res): Promise
   res.json(ApproveProjectResponse.parse(serializeProject(project)));
 });
 
-router.post("/projects/:id/mark-paid", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects/:id/mark-paid", requireRole, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "admin") {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+  }
+
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = MarkProjectPaidParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -262,7 +287,7 @@ router.post("/projects/:id/mark-paid", requireAuth, async (req: any, res): Promi
   res.json(MarkProjectPaidResponse.parse(serializeProject(project)));
 });
 
-router.get("/dashboard/stats", requireAuth, async (_req: any, res): Promise<void> => {
+router.get("/dashboard/stats", requireRole, async (_req: any, res): Promise<void> => {
   const projects = await db.select().from(projectsTable);
 
   const stats = {
@@ -272,7 +297,10 @@ router.get("/dashboard/stats", requireAuth, async (_req: any, res): Promise<void
     submittedProjects: projects.filter((p) => p.status === "submitted").length,
     approvedProjects: projects.filter((p) => p.status === "approved").length,
     paidProjects: projects.filter((p) => p.status === "paid").length,
-    totalValue: projects.reduce((acc, p) => acc + parseFloat(p.price as unknown as string), 0),
+    totalValue: projects.reduce(
+      (acc, p) => acc + parseFloat(p.price as unknown as string),
+      0,
+    ),
   };
 
   res.json(GetDashboardStatsResponse.parse(stats));

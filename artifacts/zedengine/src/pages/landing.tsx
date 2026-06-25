@@ -1,10 +1,8 @@
 import { Link } from "wouter";
-import { useClerk } from "@clerk/react";
 import { Button } from "@/components/ui/button";
 import { useHealthCheck, getHealthCheckQueryKey } from "@workspace/api-client-react";
 
 export function LandingPage() {
-  const { openSignIn } = useClerk();
   const { data: health } = useHealthCheck({ query: { queryKey: getHealthCheckQueryKey() } });
 
   return (
@@ -15,11 +13,8 @@ export function LandingPage() {
           <span className="font-mono text-xl font-bold tracking-tighter uppercase">ZedEngine</span>
         </div>
         <div className="flex gap-4">
-          <Button variant="ghost" onClick={() => openSignIn()} data-testid="button-admin-login">
-            Admin Login
-          </Button>
-          <Button onClick={() => openSignIn()} data-testid="button-worker-login">
-            Sign In / Apply
+          <Button asChild variant="ghost" data-testid="button-access">
+            <Link href="/access">Access Platform</Link>
           </Button>
         </div>
       </header>
@@ -32,17 +27,21 @@ export function LandingPage() {
           Fixed-price, high-quality 3D modeling jobs. No bidding wars, no nonsense. Claim a project, deliver excellence, get paid.
         </p>
         <div className="flex gap-6">
-          <Button size="lg" className="text-lg px-8 py-6" onClick={() => openSignIn()} data-testid="button-get-started">
-            Browse Projects
+          <Button size="lg" className="text-lg px-8 py-6" asChild data-testid="button-get-started">
+            <Link href="/access">Browse Projects</Link>
           </Button>
         </div>
       </main>
 
       <footer className="py-8 border-t border-border flex flex-col items-center gap-2 text-muted-foreground text-sm">
         <p>&copy; {new Date().getFullYear()} ZedEngine. All rights reserved.</p>
-        {health && <p className="text-xs font-mono opacity-50 flex items-center gap-2"><span className="w-2 h-2 rounded-full bg-green-500 inline-block"></span> System: {health.status}</p>}
+        {health && (
+          <p className="text-xs font-mono opacity-50 flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
+            System: {health.status}
+          </p>
+        )}
       </footer>
     </div>
   );
 }
-

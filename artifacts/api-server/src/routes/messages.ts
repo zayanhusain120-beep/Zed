@@ -1,7 +1,6 @@
 import { Router, type IRouter } from "express";
-import { getAuth } from "@clerk/express";
 import { eq, asc } from "drizzle-orm";
-import { db, messagesTable, usersTable, projectsTable } from "@workspace/db";
+import { db, messagesTable, projectsTable } from "@workspace/db";
 import {
   ListMessagesParams,
   ListMessagesResponse,
@@ -12,18 +11,23 @@ import {
 
 const router: IRouter = Router();
 
-function requireAuth(req: any, res: any, next: any) {
-  const auth = getAuth(req);
-  const userId = auth?.userId;
-  if (!userId) {
+function getRole(req: any): "worker" | "admin" | null {
+  const role = req.headers["x-role"];
+  if (role === "worker" || role === "admin") return role;
+  return null;
+}
+
+function requireRole(req: any, res: any, next: any) {
+  const role = getRole(req);
+  if (!role) {
     res.status(401).json({ error: "Unauthorized" });
     return;
   }
-  req.userId = userId;
+  req.userRole = role;
   next();
 }
 
-router.get("/projects/:id/messages", requireAuth, async (req: any, res): Promise<void> => {
+router.get("/projects/:id/messages", requireRole, async (req: any, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = ListMessagesParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -37,15 +41,17 @@ router.get("/projects/:id/messages", requireAuth, async (req: any, res): Promise
     .where(eq(messagesTable.projectId, params.data.id))
     .orderBy(asc(messagesTable.createdAt));
 
-  res.json(ListMessagesResponse.parse(
-    messages.map((m) => ({
-      ...m,
-      createdAt: m.createdAt.toISOString(),
-    }))
-  ));
+  res.json(
+    ListMessagesResponse.parse(
+      messages.map((m) => ({
+        ...m,
+        createdAt: m.createdAt.toISOString(),
+      })),
+    ),
+  );
 });
 
-router.post("/projects/:id/messages", requireAuth, async (req: any, res): Promise<void> => {
+router.post("/projects/:id/messages", requireRole, async (req: any, res): Promise<void> => {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const params = CreateMessageParams.safeParse({ id: parseInt(rawId, 10) });
   if (!params.success) {
@@ -59,8 +65,6 @@ router.post("/projects/:id/messages", requireAuth, async (req: any, res): Promis
     return;
   }
 
-  const clerkId = req.userId as string;
-
   const [project] = await db
     .select()
     .from(projectsTable)
@@ -71,19 +75,15 @@ router.post("/projects/:id/messages", requireAuth, async (req: any, res): Promis
     return;
   }
 
-  const [user] = await db
-    .select()
-    .from(usersTable)
-    .where(eq(usersTable.clerkId, clerkId));
-
-  const senderRole = user?.role ?? "worker";
-  const senderName = user?.name ?? null;
+  const senderRole = req.userRole as "worker" | "admin";
+  const senderId = senderRole;
+  const senderName = senderRole === "admin" ? "Admin" : "Worker";
 
   const [message] = await db
     .insert(messagesTable)
     .values({
       projectId: params.data.id,
-      senderId: clerkId,
+      senderId,
       senderName,
       senderRole,
       content: parsed.data.content,
@@ -93,10 +93,12 @@ router.post("/projects/:id/messages", requireAuth, async (req: any, res): Promis
     })
     .returning();
 
-  res.status(201).json(CreateMessageResponse.parse({
-    ...message,
-    createdAt: message.createdAt.toISOString(),
-  }));
+  res.status(201).json(
+    CreateMessageResponse.parse({
+      ...message,
+      createdAt: message.createdAt.toISOString(),
+    }),
+  );
 });
 
 export default router;

@@ -18,7 +18,7 @@ A full-stack project management platform for fixed-price 3D modeling work. Worke
 - Frontend: React 19 + Vite + Tailwind v4 + shadcn/ui + Wouter routing
 - API: Express 5
 - DB: PostgreSQL + Drizzle ORM
-- Auth: Clerk (Replit-managed) — `@clerk/react@6.x` + `@clerk/express@2.x`
+- Auth: Passcode-based — role stored in `localStorage`, passed as `X-Role` header on all API calls
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
