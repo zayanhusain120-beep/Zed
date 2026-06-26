@@ -320,37 +320,32 @@ export function RevisionRequestCard({
 
   const parsedChanges = parseChanges(revision.requestedChanges);
 
+  const accentColor = isAddressed
+    ? "border-emerald-500/50"
+    : isInProgress
+    ? "border-blue-500/50"
+    : "border-orange-500/60";
+
   return (
-    <div className={`rounded-2xl border overflow-hidden ${
-      isAddressed
-        ? "border-emerald-900/30"
-        : isInProgress
-        ? "border-blue-900/30"
-        : "border-orange-900/40"
-    }`}>
-      {/* Header */}
-      <div className={`flex items-center justify-between gap-3 px-4 py-2.5 ${
-        isAddressed
-          ? "bg-emerald-950/30"
-          : isInProgress
-          ? "bg-blue-950/30"
-          : "bg-orange-950/30"
-      }`}>
-        <div className="flex items-center gap-2">
-          {statusIcon}
-          <span className="text-[12px] font-bold">Revision {revision.revisionNumber}</span>
-          <time className="text-[11px] text-muted-foreground/60">{fmtDate(revision.createdAt)}</time>
+    <div className={`pl-3 border-l-2 ${accentColor} space-y-3`}>
+      {/* Label row */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <span className={`text-[11px] font-bold ${
+            isAddressed ? "text-emerald-400" : isInProgress ? "text-blue-400" : "text-orange-400"
+          }`}>Revision {revision.revisionNumber}</span>
+          <time className="text-[10px] text-muted-foreground/50">{fmtDate(revision.createdAt)}</time>
         </div>
         <StatusPill status={revision.status} />
       </div>
 
-      {/* Body — changes listed directly, separated by thin dividers */}
-      <div className="px-4 py-3 space-y-4">
+      {/* Changes */}
+      <div className="space-y-4">
         {parsedChanges ? (
           parsedChanges.map((change, idx) => (
-            <div key={idx} className={idx > 0 ? "pt-4 border-t border-border/50" : ""}>
+            <div key={idx} className={idx > 0 ? "pt-3 border-t border-border/40" : ""}>
               {parsedChanges.length > 1 && (
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50 mb-1.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/40 mb-1.5">
                   Change {idx + 1}
                 </p>
               )}
@@ -379,7 +374,7 @@ export function RevisionRequestCard({
 
       {/* Worker actions */}
       {viewerRole === "worker" && !isAddressed && onUpdate && (
-        <div className="flex gap-2 px-4 pb-3 pt-0">
+        <div className="flex gap-2">
           {!isInProgress && (
             <button
               onClick={() => onUpdate(revision.id, "in_progress")}
