@@ -6,7 +6,6 @@ import {
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 import { useSheetProducts, getHeroImage, type SheetProduct } from "@/lib/use-sheet-products";
 
 /* ─── Status styling ─────────────────────────────────────────────────────── */
@@ -90,12 +89,6 @@ export function AdminDashboard() {
               : "All projects up to date"}
           </p>
         </div>
-        <Button asChild size="sm" className="gap-2 rounded-xl" data-testid="button-new-project">
-          <Link href="/admin/projects/new">
-            <Plus className="w-4 h-4" />
-            New Project
-          </Link>
-        </Button>
       </div>
 
       <div className="p-8 space-y-10">

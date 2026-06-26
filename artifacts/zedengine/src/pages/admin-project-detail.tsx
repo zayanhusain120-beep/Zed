@@ -28,7 +28,6 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import {
   ArrowLeft, CheckCircle2, DollarSign, Trash2, Edit,
@@ -37,7 +36,7 @@ import {
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
-import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
+import { ProjectTimeline, SubmissionWithRevisions } from "@/components/project-timeline";
 import { useSheetProducts, getSections, getDaysOnMarket, getHeroImage, type SheetSection } from "@/lib/use-sheet-products";
 
 /* ──────────────────────────────────────────────────────────────────────── */
@@ -98,9 +97,9 @@ export function AdminProjectDetail() {
     );
   };
 
-  const handleRequestRevision = (data: { submissionId: number; title: string; requestedChanges: string; priority: string; dueDate: string }) => {
+  const handleRequestRevision = (data: { submissionId: number; title: string; requestedChanges: string }) => {
     createRevision.mutate(
-      { id: projectId, data: { ...data, priority: data.priority as "low" | "normal" | "urgent" } },
+      { id: projectId, data: { ...data, priority: "normal", dueDate: "" } },
       {
         onSuccess: () => {
           setShowRevisionModal(false);
@@ -534,6 +533,161 @@ function AdminSidebar({
   );
 }
 
+/* ─── Photo markup editor ─────────────────────────────────────────────────── */
+
+function PhotoMarkupEditor({
+  src,
+  onDone,
+  onCancel,
+}: {
+  src: string;
+  onDone: (dataUrl: string) => void;
+  onCancel: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [drawing, setDrawing] = useState(false);
+  const lastPos = useRef<{ x: number; y: number } | null>(null);
+
+  useEffect(() => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      canvas.getContext("2d")!.drawImage(img, 0, 0);
+    };
+    img.src = src;
+  }, [src]);
+
+  function pos(e: React.MouseEvent<HTMLCanvasElement>) {
+    const c = canvasRef.current!;
+    const r = c.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (c.width / r.width),
+      y: (e.clientY - r.top)  * (c.height / r.height),
+    };
+  }
+
+  function onMouseDown(e: React.MouseEvent<HTMLCanvasElement>) {
+    setDrawing(true);
+    lastPos.current = pos(e);
+  }
+
+  function onMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
+    if (!drawing || !lastPos.current) return;
+    const c = canvasRef.current!;
+    const ctx = c.getContext("2d")!;
+    const p = pos(e);
+    ctx.beginPath();
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = Math.max(3, c.width / 250);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.moveTo(lastPos.current.x, lastPos.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    lastPos.current = p;
+  }
+
+  function onMouseUp() { setDrawing(false); lastPos.current = null; }
+
+  function handleClear() {
+    const img = new Image();
+    img.onload = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const ctx = c.getContext("2d")!;
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0);
+    };
+    img.src = src;
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-black/96 backdrop-blur-sm">
+      <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 shrink-0">
+        <div>
+          <p className="text-sm font-semibold text-white">Annotate Photo</p>
+          <p className="text-xs text-white/40 mt-0.5">Draw with your mouse to mark changes — red pen</p>
+        </div>
+        <div className="flex gap-2">
+          <Button size="sm" variant="ghost" onClick={handleClear} className="text-white/50 hover:text-white text-xs">Clear</Button>
+          <Button size="sm" variant="ghost" onClick={onCancel} className="text-white/50 hover:text-white text-xs">Cancel</Button>
+          <Button size="sm" onClick={() => onDone(canvasRef.current!.toDataURL("image/png"))}
+            className="bg-orange-600 hover:bg-orange-500 text-white text-xs">Done</Button>
+        </div>
+      </div>
+      <div className="flex-1 overflow-auto flex items-center justify-center p-6">
+        <canvas
+          ref={canvasRef}
+          onMouseDown={onMouseDown}
+          onMouseMove={onMouseMove}
+          onMouseUp={onMouseUp}
+          onMouseLeave={onMouseUp}
+          className="max-w-full rounded-lg shadow-2xl"
+          style={{ maxHeight: "calc(100vh - 100px)", cursor: "crosshair", userSelect: "none" }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ─── Change item row ─────────────────────────────────────────────────────── */
+
+type ChangeItem = { id: string; text: string; imageDataUrl: string | null };
+
+function ChangeItemRow({
+  index, change, total, onChangeText, onRemove, onAddPhoto, onEditMarkup,
+}: {
+  index: number;
+  change: ChangeItem;
+  total: number;
+  onChangeText: (t: string) => void;
+  onRemove: () => void;
+  onAddPhoto: () => void;
+  onEditMarkup: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-zinc-900/40 p-3 space-y-2.5">
+      <div className="flex items-center justify-between">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          Change {index + 1}
+        </span>
+        {total > 1 && (
+          <button type="button" onClick={onRemove}
+            className="text-[11px] text-muted-foreground/40 hover:text-destructive transition-colors">
+            Remove
+          </button>
+        )}
+      </div>
+      <Textarea
+        placeholder="Describe what needs to change…"
+        value={change.text}
+        onChange={(e) => onChangeText(e.target.value)}
+        className="rounded-lg h-20 text-sm resize-none"
+        data-testid={`input-change-${index}`}
+      />
+      {change.imageDataUrl ? (
+        <div className="relative group inline-block">
+          <img src={change.imageDataUrl} alt="Markup"
+            className="h-20 w-auto rounded-lg border border-border object-cover" />
+          <button type="button" onClick={onEditMarkup}
+            className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-semibold">
+            Edit Markup
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={onAddPhoto}
+          className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
+          <Paperclip className="w-3 h-3" />
+          Add annotated photo
+        </button>
+      )}
+    </div>
+  );
+}
+
 /* ─── Request revision modal ─────────────────────────────────────────────── */
 
 function RequestRevisionModal({
@@ -541,109 +695,164 @@ function RequestRevisionModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSubmit: (data: { submissionId: number; title: string; requestedChanges: string; priority: string; dueDate: string }) => void;
+  onSubmit: (data: { submissionId: number; title: string; requestedChanges: string }) => void;
   isPending: boolean;
   submissions: SubmissionWithRevisions[];
 }) {
   const latestId = submissions[submissions.length - 1]?.id ?? 0;
   const [submissionId, setSubmissionId] = useState(latestId);
-  const [title, setTitle] = useState("");
-  const [requestedChanges, setRequestedChanges] = useState("");
-  const [priority, setPriority] = useState("normal");
-  const [dueDate, setDueDate] = useState("");
+  const [name, setName] = useState("");
+  const [changes, setChanges] = useState<ChangeItem[]>([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+  const [markupSrc, setMarkupSrc] = useState<string | null>(null);
+  const [markupIdx, setMarkupIdx] = useState<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const activeFileIdx = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
       setSubmissionId(submissions[submissions.length - 1]?.id ?? 0);
-      setTitle(""); setRequestedChanges(""); setPriority("normal"); setDueDate("");
+      setName("");
+      setChanges([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+      setMarkupSrc(null);
+      setMarkupIdx(null);
     }
   }, [open]);
 
-  const canSubmit = !!submissionId && title.trim().length > 0 && requestedChanges.trim().length > 0;
+  const addChange = () =>
+    setChanges((prev) => [...prev, { id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+
+  const removeChange = (idx: number) =>
+    setChanges((prev) => prev.filter((_, i) => i !== idx));
+
+  const updateText = (idx: number, text: string) =>
+    setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, text } : c));
+
+  const openFileDialog = (idx: number) => {
+    activeFileIdx.current = idx;
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || activeFileIdx.current === null) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      setMarkupSrc(ev.target?.result as string);
+      setMarkupIdx(activeFileIdx.current);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
+  };
+
+  const handleMarkupDone = (dataUrl: string) => {
+    if (markupIdx === null) return;
+    setChanges((prev) => prev.map((c, i) => i === markupIdx ? { ...c, imageDataUrl: dataUrl } : c));
+    setMarkupSrc(null);
+    setMarkupIdx(null);
+  };
+
+  const canSubmit = !!submissionId && name.trim().length > 0 && changes.some((c) => c.text.trim().length > 0);
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+    onSubmit({
+      submissionId,
+      title: name.trim(),
+      requestedChanges: JSON.stringify(
+        changes.filter((c) => c.text.trim().length > 0).map((c) => ({ text: c.text, imageDataUrl: c.imageDataUrl }))
+      ),
+    });
+  };
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Request Revision</DialogTitle>
-        </DialogHeader>
+    <>
+      {markupSrc && (
+        <PhotoMarkupEditor
+          src={markupSrc}
+          onDone={handleMarkupDone}
+          onCancel={() => { setMarkupSrc(null); setMarkupIdx(null); }}
+        />
+      )}
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
 
-        <div className="space-y-5 py-2">
-          {/* Related submission */}
-          <div>
-            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Related Submission</Label>
-            <Select value={String(submissionId)} onValueChange={(v) => setSubmissionId(Number(v))}>
-              <SelectTrigger className="mt-1.5 rounded-xl">
-                <SelectValue placeholder="Select submission" />
-              </SelectTrigger>
-              <SelectContent>
-                {submissions.map((s) => (
-                  <SelectItem key={s.id} value={String(s.id)}>V{s.versionNumber}</SelectItem>
+      <Dialog open={open} onOpenChange={onClose}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Request Revision</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-5 py-2">
+            {/* Related submission */}
+            <div>
+              <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Related Submission</Label>
+              <Select value={String(submissionId)} onValueChange={(v) => setSubmissionId(Number(v))}>
+                <SelectTrigger className="mt-1.5 rounded-xl">
+                  <SelectValue placeholder="Select submission" />
+                </SelectTrigger>
+                <SelectContent>
+                  {submissions.map((s) => (
+                    <SelectItem key={s.id} value={String(s.id)}>V{s.versionNumber}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Revision name */}
+            <div>
+              <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Revision Name</Label>
+              <Input
+                placeholder="e.g. Roof angle corrections"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="mt-1.5 rounded-xl"
+                data-testid="input-revision-title"
+                autoFocus
+              />
+            </div>
+
+            {/* Change items */}
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Suggested Changes
+                </Label>
+                <button type="button" onClick={addChange}
+                  className="text-[11px] font-medium text-orange-400 hover:text-orange-300 transition-colors">
+                  + Add change
+                </button>
+              </div>
+              <div className="space-y-3">
+                {changes.map((change, idx) => (
+                  <ChangeItemRow
+                    key={change.id}
+                    index={idx}
+                    change={change}
+                    total={changes.length}
+                    onChangeText={(t) => updateText(idx, t)}
+                    onRemove={() => removeChange(idx)}
+                    onAddPhoto={() => openFileDialog(idx)}
+                    onEditMarkup={() => { setMarkupSrc(changes[idx].imageDataUrl); setMarkupIdx(idx); }}
+                  />
                 ))}
-              </SelectContent>
-            </Select>
+              </div>
+            </div>
           </div>
 
-          {/* Title */}
-          <div>
-            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Revision Title</Label>
-            <Input
-              placeholder="e.g. Fix roof angle"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1.5 rounded-xl"
-              data-testid="input-revision-title"
-            />
-          </div>
-
-          {/* Requested changes */}
-          <div>
-            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Requested Changes</Label>
-            <Textarea
-              placeholder="Describe exactly what needs to change…"
-              value={requestedChanges}
-              onChange={(e) => setRequestedChanges(e.target.value)}
-              className="mt-1.5 rounded-xl h-28 text-sm"
-              data-testid="input-revision-changes"
-            />
-          </div>
-
-          {/* Priority */}
-          <div>
-            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2 block">Priority</Label>
-            <RadioGroup value={priority} onValueChange={setPriority} className="flex gap-4">
-              {(["low", "normal", "urgent"] as const).map((p) => (
-                <div key={p} className="flex items-center gap-2">
-                  <RadioGroupItem value={p} id={`priority-${p}`} />
-                  <Label htmlFor={`priority-${p}`} className={`text-sm capitalize cursor-pointer ${
-                    p === "urgent" ? "text-red-400" : p === "normal" ? "text-amber-400" : "text-muted-foreground"
-                  }`}>{p}</Label>
-                </div>
-              ))}
-            </RadioGroup>
-          </div>
-
-          {/* Due date */}
-          <div>
-            <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Due Date (optional)</Label>
-            <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className="mt-1.5 rounded-xl" />
-          </div>
-        </div>
-
-        <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={onClose} className="rounded-xl">Cancel</Button>
-          <Button
-            onClick={() => onSubmit({ submissionId, title, requestedChanges, priority, dueDate })}
-            disabled={!canSubmit || isPending}
-            className="rounded-xl bg-orange-600 hover:bg-orange-500 text-white gap-1.5"
-            data-testid="button-submit-revision"
-          >
-            <AlertCircle className="w-4 h-4" />
-            Submit Revision Request
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={onClose} className="rounded-xl">Cancel</Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={!canSubmit || isPending}
+              className="rounded-xl bg-orange-600 hover:bg-orange-500 text-white gap-1.5"
+              data-testid="button-submit-revision"
+            >
+              <AlertCircle className="w-4 h-4" />
+              Submit Revision Request
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 

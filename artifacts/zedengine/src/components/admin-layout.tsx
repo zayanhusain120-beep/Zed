@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useListProjects, getListProjectsQueryKey } from "@workspace/api-client-react";
-import { LayoutGrid, LogOut, PanelLeft, Plus, Circle, Users, AlertCircle } from "lucide-react";
+import { LayoutGrid, LogOut, PanelLeft, Circle, Users, AlertCircle } from "lucide-react";
 
 const ALL_PARAMS = {} as const;
 
@@ -11,6 +11,7 @@ const STATUS_COLOR: Record<string, string> = {
   needs_review:        "text-amber-400",
   revisions_requested: "text-orange-400",
   approved:            "text-emerald-400",
+  complete:            "text-emerald-400",
   paid:                "text-zinc-500",
 };
 
@@ -33,16 +34,20 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     },
   });
 
-  const reviewProjects = projects?.filter(
+  const needsReviewProjects = projects?.filter(
     (p) => p.status === "needs_review" || p.status === "revisions_requested",
   ) ?? [];
 
-  const activeProjects = projects?.filter(
-    (p) =>
-      p.status !== "available" &&
-      p.status !== "paid" &&
-      p.status !== "needs_review" &&
-      p.status !== "revisions_requested",
+  const inProgressProjects = projects?.filter(
+    (p) => p.status === "claimed",
+  ) ?? [];
+
+  const openProjects = projects?.filter(
+    (p) => p.status === "available",
+  ) ?? [];
+
+  const closedProjects = projects?.filter(
+    (p) => p.status === "approved" || p.status === "complete" || p.status === "paid",
   ) ?? [];
 
   const toggle = () => {
@@ -91,15 +96,6 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             active={location === "/admin"}
           />
 
-          {/* New Project */}
-          <NavRow
-            href="/admin/projects/new"
-            icon={<Plus className="w-4 h-4 shrink-0" />}
-            label="New Project"
-            collapsed={collapsed}
-            active={location === "/admin/projects/new"}
-          />
-
           {/* Workers */}
           <NavRow
             href="/admin/workers"
@@ -110,74 +106,45 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           />
 
           {/* ── Needs Review — always at top, amber accent ── */}
-          {reviewProjects.length > 0 && (
-            <div className="mt-4">
-              {!collapsed && (
-                <div className="flex items-center gap-2 px-4 mb-2">
-                  <AlertCircle className="w-3 h-3 text-amber-400 shrink-0" />
-                  <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-amber-400">
-                    Needs Review
-                  </p>
-                  <span className="ml-auto text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded-full px-1.5 py-0.5 leading-none">
-                    {reviewProjects.length}
-                  </span>
-                </div>
-              )}
-              {collapsed && (
-                <div className="flex justify-center mb-1">
-                  <span className="w-2 h-2 rounded-full bg-amber-400 ring-2 ring-amber-400/20" />
-                </div>
-              )}
-              <div className="space-y-0.5 px-2">
-                {reviewProjects.map((p) => (
-                  <Link key={p.id} href={`/admin/projects/${p.id}`}>
-                    <div
-                      className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-sm ${
-                        isActive(`/admin/projects/${p.id}`)
-                          ? "bg-amber-500/10 text-amber-300"
-                          : "text-amber-400/80 hover:text-amber-300 hover:bg-amber-500/10"
-                      }`}
-                    >
-                      <Circle className="w-2.5 h-2.5 shrink-0 fill-current text-amber-400" />
-                      {!collapsed && (
-                        <span className="truncate text-[13px] font-medium">{p.title}</span>
-                      )}
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
+          {needsReviewProjects.length > 0 && (
+            <ProjectSection
+              label="Needs Review"
+              projects={needsReviewProjects}
+              collapsed={collapsed}
+              isActive={isActive}
+              accent="amber"
+            />
           )}
 
-          {/* ── Active (claimed / revisions but not review) ── */}
-          {activeProjects.length > 0 && (
-            <div className="mt-4">
-              {!collapsed && (
-                <p className="text-[10px] uppercase tracking-[0.12em] font-semibold text-muted-foreground px-4 mb-2">
-                  Active
-                </p>
-              )}
-              <div className="space-y-0.5 px-2">
-                {activeProjects.map((p) => (
-                  <Link key={p.id} href={`/admin/projects/${p.id}`}>
-                    <div
-                      className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-sm ${
-                        isActive(`/admin/projects/${p.id}`)
-                          ? "bg-secondary text-foreground"
-                          : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-                      }`}
-                    >
-                      <Circle
-                        className={`w-2.5 h-2.5 shrink-0 fill-current ${STATUS_COLOR[p.status] ?? "text-zinc-500"}`}
-                      />
-                      {!collapsed && (
-                        <span className="truncate text-[13px]">{p.title}</span>
-                      )}
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
+          {/* ── In Progress ── */}
+          {inProgressProjects.length > 0 && (
+            <ProjectSection
+              label="In Progress"
+              projects={inProgressProjects}
+              collapsed={collapsed}
+              isActive={isActive}
+            />
+          )}
+
+          {/* ── Open ── */}
+          {openProjects.length > 0 && (
+            <ProjectSection
+              label="Open"
+              projects={openProjects}
+              collapsed={collapsed}
+              isActive={isActive}
+            />
+          )}
+
+          {/* ── Closed ── */}
+          {closedProjects.length > 0 && (
+            <ProjectSection
+              label="Closed"
+              projects={closedProjects}
+              collapsed={collapsed}
+              isActive={isActive}
+              muted
+            />
           )}
         </nav>
 
@@ -202,6 +169,75 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     </div>
   );
 }
+
+/* ── Project section group ─────────────────────────────────────────────── */
+
+function ProjectSection({
+  label,
+  projects,
+  collapsed,
+  isActive,
+  accent,
+  muted,
+}: {
+  label: string;
+  projects: Array<{ id: number; title: string; status: string }>;
+  collapsed: boolean;
+  isActive: (href: string) => boolean;
+  accent?: "amber";
+  muted?: boolean;
+}) {
+  const labelColor = accent === "amber" ? "text-amber-400" : muted ? "text-zinc-600" : "text-muted-foreground";
+  const dotColor   = accent === "amber" ? STATUS_COLOR["needs_review"] : undefined;
+
+  return (
+    <div className="mt-4">
+      {!collapsed && (
+        <div className="flex items-center gap-2 px-4 mb-2">
+          {accent === "amber" && <AlertCircle className="w-3 h-3 text-amber-400 shrink-0" />}
+          <p className={`text-[10px] uppercase tracking-[0.12em] font-semibold ${labelColor}`}>
+            {label}
+          </p>
+          {accent === "amber" && (
+            <span className="ml-auto text-[10px] font-bold bg-amber-500/20 text-amber-400 rounded-full px-1.5 py-0.5 leading-none">
+              {projects.length}
+            </span>
+          )}
+        </div>
+      )}
+      {collapsed && accent === "amber" && (
+        <div className="flex justify-center mb-1">
+          <span className="w-2 h-2 rounded-full bg-amber-400 ring-2 ring-amber-400/20" />
+        </div>
+      )}
+      <div className="space-y-0.5 px-2">
+        {projects.map((p) => {
+          const active = isActive(`/admin/projects/${p.id}`);
+          const itemColor = accent === "amber"
+            ? active ? "bg-amber-500/10 text-amber-300" : "text-amber-400/80 hover:text-amber-300 hover:bg-amber-500/10"
+            : muted
+            ? active ? "bg-secondary text-muted-foreground" : "text-zinc-600 hover:text-muted-foreground hover:bg-secondary/60"
+            : active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/60";
+
+          return (
+            <Link key={p.id} href={`/admin/projects/${p.id}`}>
+              <div className={`flex items-center gap-2.5 px-2 py-2 rounded-lg cursor-pointer transition-colors text-sm ${itemColor}`}>
+                <Circle
+                  className={`w-2.5 h-2.5 shrink-0 fill-current ${dotColor ?? STATUS_COLOR[p.status] ?? "text-zinc-500"}`}
+                />
+                {!collapsed && (
+                  <span className="truncate text-[13px]">{p.title}</span>
+                )}
+              </div>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/* ── Nav row ──────────────────────────────────────────────────────────── */
 
 function NavRow({
   href,

@@ -290,6 +290,16 @@ function SubmissionCard({
 
 /* ─── Revision request card ──────────────────────────────────────────────── */
 
+type ParsedChange = { text: string; imageDataUrl: string | null };
+
+function parseChanges(raw: string): ParsedChange[] | null {
+  try {
+    const arr = JSON.parse(raw);
+    if (Array.isArray(arr) && arr.length > 0 && typeof arr[0]?.text === "string") return arr as ParsedChange[];
+  } catch {}
+  return null;
+}
+
 export function RevisionRequestCard({
   revision,
   viewerRole,
@@ -302,17 +312,13 @@ export function RevisionRequestCard({
   const isAddressed = revision.status === "addressed";
   const isInProgress = revision.status === "in_progress";
 
-  const priorityColor = {
-    low: "bg-zinc-800 text-zinc-400",
-    normal: "bg-amber-900/40 text-amber-400",
-    urgent: "bg-red-900/40 text-red-400",
-  }[revision.priority] ?? "bg-zinc-800 text-zinc-400";
-
   const statusIcon = isAddressed
     ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
     : isInProgress
     ? <Clock className="w-3.5 h-3.5 text-blue-400" />
     : <AlertCircle className="w-3.5 h-3.5 text-orange-400" />;
+
+  const parsedChanges = parseChanges(revision.requestedChanges);
 
   return (
     <div className={`rounded-xl border px-3 py-3 ${
@@ -323,20 +329,38 @@ export function RevisionRequestCard({
         : "bg-orange-950/20 border-orange-900/30"
     }`}>
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <span className="flex-shrink-0 mt-0.5">{statusIcon}</span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 mb-1">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2 mb-1.5">
               <span className="text-[11px] font-bold text-muted-foreground">R{revision.revisionNumber}</span>
-              <span className={`text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${priorityColor}`}>
-                {revision.priority}
-              </span>
-              {revision.dueDate && (
-                <span className="text-[10px] text-muted-foreground">Due {fmtDate(revision.dueDate)}</span>
-              )}
+              <time className="text-[10px] text-muted-foreground/60">{fmtDate(revision.createdAt)}</time>
             </div>
-            <p className="text-[13px] font-medium leading-tight">{revision.title}</p>
-            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{revision.requestedChanges}</p>
+            <p className="text-[13px] font-semibold leading-tight mb-2">{revision.title}</p>
+
+            {parsedChanges ? (
+              <div className="space-y-3">
+                {parsedChanges.map((change, idx) => (
+                  <div key={idx} className="space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+                        Change {idx + 1}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{change.text}</p>
+                    {change.imageDataUrl && (
+                      <img
+                        src={change.imageDataUrl}
+                        alt={`Change ${idx + 1} markup`}
+                        className="max-h-48 w-auto rounded-lg border border-border object-contain mt-1"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{revision.requestedChanges}</p>
+            )}
           </div>
         </div>
         <div className="flex-shrink-0">
