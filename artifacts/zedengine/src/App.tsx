@@ -10,6 +10,7 @@ import { AdminLayout } from "@/components/admin-layout";
 import { LandingPage } from "@/pages/landing";
 import { PasscodePage } from "@/pages/passcode";
 import { SignupPage } from "@/pages/signup";
+import { SheetsProductPage } from "@/pages/sheets-product";
 import { WorkerDashboard } from "@/pages/worker-dashboard";
 import { WorkerProjectDetail } from "@/pages/worker-project-detail";
 import { AdminDashboard } from "@/pages/admin-dashboard";
@@ -83,6 +84,13 @@ function AppRoutes() {
         {() => (
           <ProtectedWorkerRoute>
             <WorkerDashboard />
+          </ProtectedWorkerRoute>
+        )}
+      </Route>
+      <Route path="/sheets-product/:key">
+        {() => (
+          <ProtectedWorkerRoute>
+            <SheetsProductPage />
           </ProtectedWorkerRoute>
         )}
       </Route>

@@ -31,6 +31,7 @@ import {
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
+import { useSheetProducts, getSections } from "@/lib/use-sheet-products";
 
 const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
 function isImageUrl(url: string) {
@@ -124,6 +125,13 @@ type Tab = "brief" | "activity";
 function ClaimedView({ project, projectId }: { project: any; projectId: number }) {
   const [tab, setTab] = useState<Tab>("activity");
   const [showSubmitModal, setShowSubmitModal] = useState(false);
+
+  // Enrich with Google Sheets section data
+  const { data: sheetProducts } = useSheetProducts();
+  const sheetRow = sheetProducts?.find((p) => p.product_name === project.title) ?? null;
+  const allSheetSections = sheetRow ? getSections(sheetRow) : [];
+  const overviewSheetSections = allSheetSections.slice(0, 2);
+  const expandedSheetSections = allSheetSections.slice(2);
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -257,10 +265,20 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
               <div className="space-y-5">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
-                  <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
-                  {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
-                  {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
+                  {overviewSheetSections.map((s, i) => (
+                    <InfoBlock key={i} label={s.heading} value={s.body} />
+                  ))}
+                  {overviewSheetSections.length === 0 && (
+                    <>
+                      <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+                      {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
+                      {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
+                    </>
+                  )}
                 </div>
+                {expandedSheetSections.length > 0 && expandedSheetSections.map((s, i) => (
+                  <TextBlock key={i} label={s.heading} value={s.body} pre />
+                ))}
                 {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
                 {project.description && <TextBlock label="Description" value={project.description} />}
                 {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}

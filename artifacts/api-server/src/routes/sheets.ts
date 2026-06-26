@@ -1,0 +1,101 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { db, projectsTable, workersTable } from "@workspace/db";
+
+const router: IRouter = Router();
+
+// ── In-memory cache ──────────────────────────────────────────────────────────
+let cache: { data: any[]; ts: number } | null = null;
+const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+
+async function fetchSheets(): Promise<any[]> {
+  const now = Date.now();
+  if (cache && now - cache.ts < CACHE_TTL) return cache.data;
+
+  const url = process.env["SHEETS_ENDPOINT"];
+  if (!url) throw new Error("SHEETS_ENDPOINT environment variable is not set");
+
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Sheets fetch failed: ${res.status}`);
+  const json = await res.json() as { data: any[] };
+  cache = { data: json.data, ts: now };
+  return json.data;
+}
+
+function requireWorker(req: any, res: any, next: any) {
+  const role = req.headers["x-role"];
+  if (role !== "worker" && role !== "admin") {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  req.userRole = role;
+  req.workerId = req.headers["x-worker-id"] ?? null;
+  next();
+}
+
+function serializeProject(p: typeof projectsTable.$inferSelect) {
+  return {
+    ...p,
+    price: parseFloat(p.price as unknown as string),
+    referenceImages: p.referenceImages ?? [],
+    milestones: p.milestones ?? [],
+  };
+}
+
+// GET /api/sheets — returns all product rows (cached)
+router.get("/sheets", async (_req, res): Promise<void> => {
+  try {
+    const data = await fetchSheets();
+    res.json({ data });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/sheets/invalidate-cache — force refresh (admin)
+router.post("/sheets/invalidate-cache", (req: any, res): void => {
+  if (req.headers["x-role"] !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
+  cache = null;
+  res.json({ ok: true });
+});
+
+// POST /api/sheets/claim — create DB project from Sheets row + claim it
+router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void> => {
+  if (req.userRole !== "worker") { res.status(403).json({ error: "Forbidden" }); return; }
+
+  const { productName, variantName } = req.body as { productName?: string; variantName?: string };
+  const workerId: string | null = req.workerId;
+
+  if (!productName) { res.status(400).json({ error: "productName is required" }); return; }
+  if (!workerId) { res.status(400).json({ error: "Worker ID missing" }); return; }
+
+  const sheets = await fetchSheets();
+  const row = sheets.find(
+    (r) => r.product_name === productName && (!variantName || r.variant_name === variantName)
+  );
+  if (!row) { res.status(404).json({ error: "Product not found in sheet" }); return; }
+
+  // Get worker name
+  const [worker] = await db.select().from(workersTable).where(eq(workersTable.id, workerId));
+
+  const payout = parseFloat(row["Payout"]) || 0;
+  const deadline = new Date();
+  deadline.setFullYear(deadline.getFullYear() + 1);
+
+  const [project] = await db
+    .insert(projectsTable)
+    .values({
+      title: productName,
+      price: payout.toFixed(2),
+      deadline: deadline.toISOString().split("T")[0],
+      status: "claimed",
+      claimedBy: workerId,
+      claimedByName: worker?.name ?? "Worker",
+      sizeRequirements: variantName || null,
+    })
+    .returning();
+
+  res.json({ project: serializeProject(project) });
+});
+
+export default router;

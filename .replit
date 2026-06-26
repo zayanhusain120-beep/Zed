@@ -21,3 +21,8 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.shared]
+SHEETS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxgWb5Du8cu69atKLKsgRAun5uChTQxtsR-7Y2HYmO4_llws0WM5J8p-xVDC4QB5fWhHQ/exec"
