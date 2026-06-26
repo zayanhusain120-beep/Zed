@@ -6,8 +6,8 @@ import {
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
+import { useSheetProducts, getHeroImage, type SheetProduct } from "@/lib/use-sheet-products";
 
 const STATUS_COLOR: Record<string, string> = {
   available: "border-zinc-700 text-zinc-400",
@@ -37,10 +37,13 @@ export function AdminDashboard() {
     {},
     { query: { queryKey: getListProjectsQueryKey({}) } },
   );
+  const { data: sheetProducts, isLoading: isLoadingSheets } = useSheetProducts();
 
   const needsAction = projects?.filter(
     (p) => p.status === "needs_review" || p.status === "revisions_requested",
   );
+
+  const isLoading = isLoadingProjects || isLoadingSheets;
 
   return (
     <div className="min-h-full">
@@ -95,39 +98,66 @@ export function AdminDashboard() {
               Needs Your Action
             </h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {needsAction.map((project) => (
-                <ProjectCard key={project.id} project={project} highlight />
-              ))}
+              {needsAction.map((project) => {
+                const sheetRow = sheetProducts?.find(
+                  (p) => p.product_name === project.title,
+                );
+                return (
+                  <DbProjectCard
+                    key={project.id}
+                    project={project}
+                    sheetRow={sheetRow}
+                    highlight
+                  />
+                );
+              })}
             </div>
           </div>
         )}
 
-        {/* All Projects */}
+        {/* Catalog — all Sheets products with DB status overlay */}
         <div>
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4">
             All Projects
           </h2>
-          {isLoadingProjects ? (
+          {isLoading ? (
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-              {[1, 2, 3, 4].map((i) => (
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
                 <div key={i} className="space-y-3">
                   <div className="aspect-[4/5] rounded-2xl bg-zinc-900 animate-pulse" />
                   <div className="h-4 bg-zinc-800 rounded animate-pulse w-3/4" />
+                  <div className="h-3 bg-zinc-800 rounded animate-pulse w-1/2" />
                 </div>
               ))}
             </div>
-          ) : projects?.length === 0 ? (
+          ) : sheetProducts && sheetProducts.length > 0 ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+              {sheetProducts.map((product, i) => {
+                const dbProject = projects?.find(
+                  (p) => p.title === product.product_name,
+                );
+                return (
+                  <CatalogCard
+                    key={i}
+                    product={product}
+                    dbProject={dbProject}
+                  />
+                );
+              })}
+            </div>
+          ) : projects && projects.length > 0 ? (
+            /* Fallback: Sheets failed but we have DB projects */
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+              {projects.map((project) => (
+                <DbProjectCard key={project.id} project={project} />
+              ))}
+            </div>
+          ) : (
             <div className="flex flex-col items-center justify-center py-20 text-center border border-dashed border-border rounded-2xl">
               <p className="text-muted-foreground text-sm mb-4">No projects yet.</p>
               <Button asChild size="sm" variant="outline">
                 <Link href="/admin/projects/new">Create your first project</Link>
               </Button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-              {projects?.map((project) => (
-                <ProjectCard key={project.id} project={project} />
-              ))}
             </div>
           )}
         </div>
@@ -136,48 +166,104 @@ export function AdminDashboard() {
   );
 }
 
-function ProjectCard({ project, highlight = false }: { project: any; highlight?: boolean }) {
+/* ─── Catalog card (Sheets product + optional DB project status) ─────────── */
+function CatalogCard({
+  product,
+  dbProject,
+}: {
+  product: SheetProduct;
+  dbProject?: { id: number; status: string; claimedByName?: string | null };
+}) {
+  const heroImg = getHeroImage(product);
+  const status = dbProject?.status ?? "available";
+
+  const inner = (
+    <div className="group cursor-pointer space-y-3" data-testid={`catalog-card-${product.product_name}`}>
+      <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
+        {heroImg ? (
+          <img
+            src={heroImg}
+            alt={product.product_name}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center">
+            <svg className="w-12 h-12 text-zinc-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path d="M21 15l-5-5L5 21" />
+            </svg>
+          </div>
+        )}
+        <div className="absolute top-2.5 left-2.5">
+          <span
+            className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
+            {status === "available" ? "unclaimed" : status.replace("_", " ")}
+          </span>
+        </div>
+      </div>
+      <div className="space-y-1 px-0.5">
+        <p className="text-[13px] font-medium leading-snug line-clamp-2">{product.product_name}</p>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[11px] text-muted-foreground truncate">{product.variants}</span>
+          <span className="text-[13px] font-semibold shrink-0">${product.Payout}</span>
+        </div>
+        {dbProject?.claimedByName && (
+          <p className="text-[11px] text-muted-foreground truncate">{dbProject.claimedByName}</p>
+        )}
+      </div>
+    </div>
+  );
+
+  if (dbProject) {
+    return <Link href={`/admin/projects/${dbProject.id}`}>{inner}</Link>;
+  }
+  return <div>{inner}</div>;
+}
+
+/* ─── DB-only project card (fallback / needs-action) ────────────────────── */
+function DbProjectCard({
+  project,
+  sheetRow,
+  highlight = false,
+}: {
+  project: any;
+  sheetRow?: SheetProduct;
+  highlight?: boolean;
+}) {
+  const heroImg = sheetRow ? getHeroImage(sheetRow) : null;
   return (
     <Link href={`/admin/projects/${project.id}`}>
       <div className="group cursor-pointer space-y-3" data-testid={`link-admin-project-${project.id}`}>
-        {/* Image */}
         <div
           className={`aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative ${highlight ? "ring-1 ring-amber-500/30" : ""}`}
         >
-          {project.coverImage ? (
+          {heroImg || project.coverImage ? (
             <img
-              src={project.coverImage}
+              src={(heroImg ?? project.coverImage)!}
               alt={project.title}
               className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
           ) : (
             <div className="w-full h-full flex items-center justify-center">
-              <svg
-                className="w-12 h-12 text-zinc-700"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-                strokeWidth={1}
-              >
+              <svg className="w-12 h-12 text-zinc-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
                 <rect x="3" y="3" width="18" height="18" rx="2" />
                 <circle cx="8.5" cy="8.5" r="1.5" />
                 <path d="M21 15l-5-5L5 21" />
               </svg>
             </div>
           )}
-
-          {/* Status badge overlay */}
           <div className="absolute top-2.5 left-2.5">
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[project.status] ?? "border-zinc-700 text-zinc-400"}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[project.status] ?? "bg-zinc-500"}`} />
-              {project.status}
+              {project.status.replace("_", " ")}
             </span>
           </div>
         </div>
-
-        {/* Text */}
         <div className="space-y-1 px-0.5">
           <p className="text-[13px] font-medium leading-snug line-clamp-2">{project.title}</p>
           <div className="flex items-center justify-between">
