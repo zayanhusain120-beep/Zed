@@ -290,7 +290,7 @@ function SubmissionCard({
 
 /* ─── Revision request card ──────────────────────────────────────────────── */
 
-type ParsedChange = { text: string; imageDataUrl: string | null };
+type ParsedChange = { text: string; imageUrls?: string[]; imageDataUrl?: string | null };
 
 function parseChanges(raw: string): ParsedChange[] | null {
   try {
@@ -348,13 +348,20 @@ export function RevisionRequestCard({
                       </span>
                     </div>
                     <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{change.text}</p>
-                    {change.imageDataUrl && (
-                      <img
-                        src={change.imageDataUrl}
-                        alt={`Change ${idx + 1} markup`}
-                        className="max-h-48 w-auto rounded-lg border border-border object-contain mt-1"
-                      />
-                    )}
+                    {/* Support both new imageUrls[] and legacy imageDataUrl */}
+                    {(change.imageUrls && change.imageUrls.length > 0) ? (
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {change.imageUrls.map((url, i) => (
+                          <a key={i} href={url} target="_blank" rel="noreferrer">
+                            <img src={url} alt={`Change ${idx + 1} photo ${i + 1}`}
+                              className="max-h-36 w-auto rounded-lg border border-border object-contain hover:opacity-90 transition-opacity" />
+                          </a>
+                        ))}
+                      </div>
+                    ) : change.imageDataUrl ? (
+                      <img src={change.imageDataUrl} alt={`Change ${idx + 1}`}
+                        className="max-h-48 w-auto rounded-lg border border-border object-contain mt-1" />
+                    ) : null}
                   </div>
                 ))}
               </div>

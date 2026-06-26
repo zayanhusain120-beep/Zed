@@ -145,14 +145,14 @@ router.post("/projects/:id/revision-requests", requireRole, async (req: any, res
 
   const { submissionId, title, requestedChanges, priority, dueDate } = req.body as {
     submissionId: number;
-    title: string;
+    title?: string;
     requestedChanges: string;
     priority?: string;
     dueDate?: string;
   };
 
-  if (!submissionId || !title || !requestedChanges) {
-    res.status(400).json({ error: "submissionId, title, and requestedChanges are required" });
+  if (!submissionId || !requestedChanges) {
+    res.status(400).json({ error: "submissionId and requestedChanges are required" });
     return;
   }
 
@@ -169,7 +169,7 @@ router.post("/projects/:id/revision-requests", requireRole, async (req: any, res
       projectId,
       submissionId,
       revisionNumber,
-      title,
+      title: title?.trim() || `Revision ${revisionNumber}`,
       requestedChanges,
       priority: (priority as "low" | "normal" | "urgent") ?? "normal",
       dueDate: dueDate ?? null,

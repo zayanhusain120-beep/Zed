@@ -97,9 +97,9 @@ export function AdminProjectDetail() {
     );
   };
 
-  const handleRequestRevision = (data: { submissionId: number; title: string; requestedChanges: string }) => {
+  const handleRequestRevision = (data: { submissionId: number; requestedChanges: string }) => {
     createRevision.mutate(
-      { id: projectId, data: { ...data, priority: "normal", dueDate: "" } },
+      { id: projectId, data: { title: "", submissionId: data.submissionId, requestedChanges: data.requestedChanges, priority: "normal", dueDate: "" } },
       {
         onSuccess: () => {
           setShowRevisionModal(false);
@@ -535,45 +535,53 @@ function AdminSidebar({
 
 /* ─── Change item row ─────────────────────────────────────────────────────── */
 
-type ChangeItem = { id: string; text: string; imageDataUrl: string | null };
+type ChangeItem = { id: string; text: string; imageUrls: string[] };
 
 function ChangeItemRow({
-  index, change, total, onChangeText, onRemove, onSetImage,
+  index, change, total, onChangeText, onRemove, onAddImageUrl,  onRemoveImageUrl,
 }: {
   index: number;
   change: ChangeItem;
   total: number;
   onChangeText: (t: string) => void;
   onRemove: () => void;
-  onSetImage: (dataUrl: string | null) => void;
+  onAddImageUrl: (url: string) => void;
+  onRemoveImageUrl: (url: string) => void;
 }) {
   const [dragOver, setDragOver] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function readFile(file: File) {
+  async function uploadFile(file: File) {
     if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = (e) => onSetImage(e.target?.result as string);
-    reader.readAsDataURL(file);
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "X-Role": "admin" },
+        body: form,
+      });
+      if (!res.ok) throw new Error("Upload failed");
+      const data = await res.json();
+      onAddImageUrl(data.url as string);
+    } catch {
+      alert("Photo upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
   }
 
-  function onDragOver(e: React.DragEvent) {
-    e.preventDefault();
-    setDragOver(true);
-  }
-
+  function onDragOver(e: React.DragEvent) { e.preventDefault(); setDragOver(true); }
   function onDragLeave() { setDragOver(false); }
-
   function onDrop(e: React.DragEvent) {
-    e.preventDefault();
-    setDragOver(false);
+    e.preventDefault(); setDragOver(false);
     const file = e.dataTransfer.files?.[0];
-    if (file) readFile(file);
+    if (file) uploadFile(file);
   }
-
   function onFileInput(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) readFile(file);
+    Array.from(e.target.files ?? []).forEach((f) => uploadFile(f));
     e.target.value = "";
   }
 
@@ -604,23 +612,35 @@ function ChangeItemRow({
         className="rounded-lg h-20 text-sm resize-none"
         data-testid={`input-change-${index}`}
       />
-      {change.imageDataUrl ? (
-        <div className="flex items-center gap-2">
-          <img src={change.imageDataUrl} alt={`Change ${index + 1}`}
-            className="h-16 w-auto rounded-lg border border-border object-cover" />
-          <button type="button" onClick={() => onSetImage(null)}
-            className="text-[11px] text-muted-foreground/50 hover:text-destructive transition-colors">
-            Remove photo
-          </button>
+      {/* Photo previews */}
+      {(change.imageUrls ?? []).length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {change.imageUrls.map((url) => (
+            <div key={url} className="relative group">
+              <img src={url} alt="Reference" className="h-16 w-auto rounded-lg border border-border object-cover" />
+              <button
+                type="button"
+                onClick={() => onRemoveImageUrl(url)}
+                className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-zinc-800 border border-border text-[9px] flex items-center justify-center text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+              >
+                ✕
+              </button>
+            </div>
+          ))}
         </div>
-      ) : (
-        <button type="button" onClick={() => fileInputRef.current?.click()}
-          className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
-          <Paperclip className="w-3 h-3" />
-          {dragOver ? "Drop to attach photo" : "Attach photo — or drag & drop"}
-        </button>
       )}
-      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onFileInput} />
+      <button
+        type="button"
+        onClick={() => fileInputRef.current?.click()}
+        disabled={uploading}
+        className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+      >
+        {uploading
+          ? <><div className="w-3 h-3 rounded-full border border-muted border-t-foreground animate-spin" /> Uploading…</>
+          : <><Paperclip className="w-3 h-3" />{dragOver ? "Drop to attach" : "Add photo — or drag & drop"}</>
+        }
+      </button>
+      <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={onFileInput} />
     </div>
   );
 }
@@ -632,25 +652,23 @@ function RequestRevisionModal({
 }: {
   open: boolean;
   onClose: () => void;
-  onSubmit: (data: { submissionId: number; title: string; requestedChanges: string }) => void;
+  onSubmit: (data: { submissionId: number; requestedChanges: string }) => void;
   isPending: boolean;
   submissions: SubmissionWithRevisions[];
 }) {
   const latestId = submissions[submissions.length - 1]?.id ?? 0;
   const [submissionId, setSubmissionId] = useState(latestId);
-  const [name, setName] = useState("");
-  const [changes, setChanges] = useState<ChangeItem[]>([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+  const [changes, setChanges] = useState<ChangeItem[]>([{ id: crypto.randomUUID(), text: "", imageUrls: [] }]);
 
   useEffect(() => {
     if (open) {
       setSubmissionId(submissions[submissions.length - 1]?.id ?? 0);
-      setName("");
-      setChanges([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+      setChanges([{ id: crypto.randomUUID(), text: "", imageUrls: [] }]);
     }
   }, [open]);
 
   const addChange = () =>
-    setChanges((prev) => [...prev, { id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
+    setChanges((prev) => [...prev, { id: crypto.randomUUID(), text: "", imageUrls: [] }]);
 
   const removeChange = (idx: number) =>
     setChanges((prev) => prev.filter((_, i) => i !== idx));
@@ -658,18 +676,20 @@ function RequestRevisionModal({
   const updateText = (idx: number, text: string) =>
     setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, text } : c));
 
-  const setImage = (idx: number, dataUrl: string | null) =>
-    setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, imageDataUrl: dataUrl } : c));
+  const addImageUrl = (idx: number, url: string) =>
+    setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, imageUrls: [...c.imageUrls, url] } : c));
 
-  const canSubmit = !!submissionId && name.trim().length > 0 && changes.some((c) => c.text.trim().length > 0);
+  const removeImageUrl = (idx: number, url: string) =>
+    setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, imageUrls: c.imageUrls.filter((u) => u !== url) } : c));
+
+  const canSubmit = !!submissionId && changes.some((c) => c.text.trim().length > 0);
 
   const handleSubmit = () => {
     if (!canSubmit) return;
     onSubmit({
       submissionId,
-      title: name.trim(),
       requestedChanges: JSON.stringify(
-        changes.filter((c) => c.text.trim().length > 0).map((c) => ({ text: c.text, imageDataUrl: c.imageDataUrl }))
+        changes.filter((c) => c.text.trim().length > 0).map((c) => ({ text: c.text, imageUrls: c.imageUrls }))
       ),
     });
   };
@@ -698,19 +718,6 @@ function RequestRevisionModal({
               </Select>
             </div>
 
-            {/* Revision name */}
-            <div>
-              <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">Revision Name</Label>
-              <Input
-                placeholder="e.g. Roof angle corrections"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="mt-1.5 rounded-xl"
-                data-testid="input-revision-title"
-                autoFocus
-              />
-            </div>
-
             {/* Change items */}
             <div>
               <div className="flex items-center justify-between mb-2.5">
@@ -731,7 +738,8 @@ function RequestRevisionModal({
                     total={changes.length}
                     onChangeText={(t) => updateText(idx, t)}
                     onRemove={() => removeChange(idx)}
-                    onSetImage={(dataUrl) => setImage(idx, dataUrl)}
+                    onAddImageUrl={(url) => addImageUrl(idx, url)}
+                    onRemoveImageUrl={(url) => removeImageUrl(idx, url)}
                   />
                 ))}
               </div>
