@@ -38,7 +38,7 @@ import {
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
-import { useSheetProducts, getSections, getDaysOnMarket, type SheetSection } from "@/lib/use-sheet-products";
+import { useSheetProducts, getSections, getDaysOnMarket, getHeroImage, type SheetSection } from "@/lib/use-sheet-products";
 
 /* ──────────────────────────────────────────────────────────────────────── */
 
@@ -149,10 +149,23 @@ export function AdminProjectDetail() {
   const canMarkPaid = project.status === "complete" || project.status === "approved";
   const canChat = !["available", "paid"].includes(project.status);
 
-  const allImages = [
+  const dbImages = [
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
   ];
+  const sheetImages: string[] = sheetRow
+    ? [
+        getHeroImage(sheetRow),
+        sheetRow.image_url_1,
+        sheetRow.image_url_2,
+        sheetRow.image_url_3,
+        sheetRow.image_url_4,
+        sheetRow.image_url_5,
+      ]
+        .filter(Boolean)
+        .filter((url, idx, arr) => arr.indexOf(url) === idx) as string[]
+    : [];
+  const allImages = dbImages.length > 0 ? dbImages : sheetImages;
 
   return (
     <div className="h-full flex flex-col">
