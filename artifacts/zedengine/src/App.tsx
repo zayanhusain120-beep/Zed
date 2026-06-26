@@ -18,6 +18,7 @@ import { AdminProjectForm } from "@/pages/admin-project-form";
 import { AdminProjectDetail } from "@/pages/admin-project-detail";
 import { AdminCatalogDetail } from "@/pages/admin-catalog-detail";
 import { AdminWorkers } from "@/pages/admin-workers";
+import { WorkerProfilePage } from "@/pages/worker-profile";
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -99,6 +100,13 @@ function AppRoutes() {
         {() => (
           <ProtectedWorkerRoute>
             <WorkerProjectDetail />
+          </ProtectedWorkerRoute>
+        )}
+      </Route>
+      <Route path="/profile">
+        {() => (
+          <ProtectedWorkerRoute>
+            <WorkerProfilePage />
           </ProtectedWorkerRoute>
         )}
       </Route>

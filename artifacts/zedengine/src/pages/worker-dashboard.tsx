@@ -27,13 +27,8 @@ function tagColor(tag: string): string {
 }
 
 function getProductTags(product: SheetProduct): string[] {
-  const tags: string[] = [];
-  if (product.variant_type?.trim()) tags.push(product.variant_type.trim());
-  if (product.variants) {
-    const parts = product.variants.split(",").map((v) => v.trim()).filter(Boolean);
-    tags.push(...parts);
-  }
-  return tags.slice(0, 5);
+  if (!product.Tags) return [];
+  return product.Tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5);
 }
 
 /* ─── 48h countdown hook ────────────────────────────────────────────────────── */
@@ -122,7 +117,7 @@ function ProductCard({ product, index }: { product: SheetProduct; index: number 
         data-testid={`sheet-product-${index}`}
       >
         {/* Image */}
-        <div className="aspect-[4/3] overflow-hidden relative bg-zinc-950">
+        <div className="aspect-[4/5] overflow-hidden relative bg-zinc-950">
           {heroImg ? (
             <img
               src={heroImg}
@@ -190,7 +185,7 @@ function AvailableTab() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {[1, 2, 3, 4, 5, 6].map((i) => (
           <div key={i} className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden">
-            <div className="aspect-[4/3] bg-zinc-950 animate-pulse" />
+            <div className="aspect-[4/5] bg-zinc-950 animate-pulse" />
             <div className="p-4 space-y-3">
               <div className="h-4 bg-zinc-800 rounded animate-pulse w-3/4" />
               <div className="flex gap-2">
