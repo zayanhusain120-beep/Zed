@@ -2,28 +2,95 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
-const PASSCODES: Record<string, "worker" | "admin"> = {
-  "1213": "worker",
-  "2006": "admin",
-};
+const WORKER_CODE = "18963";
+const ADMIN_CODE = "200611";
+
+type PaymentMethod = "paypal" | "wise" | "other";
+type Source = "indeed" | "upwork" | "other";
+
+interface WorkerProfile {
+  name: string;
+  email: string;
+  handle: string;
+  paymentMethod: PaymentMethod;
+  source: Source;
+}
+
+function OptionButton({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={[
+        "px-4 py-2 rounded border font-mono text-sm uppercase tracking-wide transition-colors",
+        selected
+          ? "bg-foreground text-background border-foreground"
+          : "bg-card border-border text-muted-foreground hover:border-foreground/50 hover:text-foreground",
+      ].join(" ")}
+    >
+      {children}
+    </button>
+  );
+}
 
 export function PasscodePage() {
+  const [step, setStep] = useState<"code" | "profile">("code");
   const [code, setCode] = useState("");
-  const [error, setError] = useState("");
+  const [codeError, setCodError] = useState("");
+
+  const [profile, setProfile] = useState<WorkerProfile>({
+    name: "",
+    email: "",
+    handle: "",
+    paymentMethod: "paypal",
+    source: "indeed",
+  });
+  const [profileError, setProfileError] = useState("");
   const [, setLocation] = useLocation();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleCodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const role = PASSCODES[code];
-    if (!role) {
-      setError("Invalid code. Please try again.");
-      setCode("");
+    const trimmed = code.trim();
+
+    if (trimmed === ADMIN_CODE) {
+      localStorage.setItem("zedengine_role", "admin");
+      localStorage.removeItem("zedengine_profile");
+      window.dispatchEvent(new Event("zedengine_role_change"));
+      setLocation("/admin");
       return;
     }
-    localStorage.setItem("zedengine_role", role);
+
+    if (trimmed === WORKER_CODE) {
+      setStep("profile");
+      return;
+    }
+
+    setCodError("Invalid code. Please try again.");
+    setCode("");
+  };
+
+  const handleProfileSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const { name, email, handle } = profile;
+
+    if (!name.trim()) { setProfileError("Name is required."); return; }
+    if (!email.trim() || !email.includes("@")) { setProfileError("A valid email is required."); return; }
+    if (!handle.trim()) { setProfileError("Handle is required."); return; }
+
+    localStorage.setItem("zedengine_role", "worker");
+    localStorage.setItem("zedengine_profile", JSON.stringify(profile));
     window.dispatchEvent(new Event("zedengine_role_change"));
-    setLocation(role === "admin" ? "/admin" : "/dashboard");
+    setLocation("/dashboard");
   };
 
   return (
@@ -34,31 +101,126 @@ export function PasscodePage() {
             <img src="/logo.svg" alt="ZedEngine" className="w-10 h-10" />
             <span className="font-mono text-2xl font-bold tracking-tighter uppercase">ZedEngine</span>
           </div>
-          <h1 className="text-xl font-mono font-bold uppercase tracking-tight">Enter Access Code</h1>
-          <p className="text-sm text-muted-foreground">Enter your code to access the platform</p>
+
+          {step === "code" ? (
+            <>
+              <h1 className="text-xl font-mono font-bold uppercase tracking-tight">Enter Access Code</h1>
+              <p className="text-sm text-muted-foreground">Enter your code to access the platform</p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-mono font-bold uppercase tracking-tight">Create Your Profile</h1>
+              <p className="text-sm text-muted-foreground">Tell us a little about yourself before you get started</p>
+            </>
+          )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input
-            type="password"
-            inputMode="numeric"
-            placeholder="••••"
-            value={code}
-            onChange={(e) => {
-              setCode(e.target.value);
-              setError("");
-            }}
-            className="text-center text-2xl tracking-[0.5em] font-mono h-14 bg-card border-border"
-            autoFocus
-            data-testid="input-passcode"
-          />
-          {error && (
-            <p className="text-sm text-destructive text-center font-mono">{error}</p>
-          )}
-          <Button type="submit" className="w-full h-12 font-mono uppercase tracking-wider" data-testid="button-submit-code">
-            Access
-          </Button>
-        </form>
+        {step === "code" ? (
+          <form onSubmit={handleCodeSubmit} className="space-y-4">
+            <Input
+              type="password"
+              inputMode="numeric"
+              placeholder="••••"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setCodError("");
+              }}
+              className="text-center text-2xl tracking-[0.5em] font-mono h-14 bg-card border-border"
+              autoFocus
+              data-testid="input-passcode"
+            />
+            {codeError && (
+              <p className="text-sm text-destructive text-center font-mono">{codeError}</p>
+            )}
+            <Button type="submit" className="w-full h-12 font-mono uppercase tracking-wider" data-testid="button-submit-code">
+              Access
+            </Button>
+          </form>
+        ) : (
+          <form onSubmit={handleProfileSubmit} className="space-y-5">
+            <div className="space-y-1.5">
+              <Label className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Full Name</Label>
+              <Input
+                value={profile.name}
+                onChange={(e) => setProfile((p) => ({ ...p, name: e.target.value }))}
+                placeholder="Jane Smith"
+                className="bg-card border-border"
+                autoFocus
+                data-testid="input-name"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Email</Label>
+              <Input
+                type="email"
+                value={profile.email}
+                onChange={(e) => setProfile((p) => ({ ...p, email: e.target.value }))}
+                placeholder="jane@example.com"
+                className="bg-card border-border"
+                data-testid="input-email"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Handle</Label>
+              <Input
+                value={profile.handle}
+                onChange={(e) => setProfile((p) => ({ ...p, handle: e.target.value.replace(/\s/g, "") }))}
+                placeholder="@janesmith"
+                className="bg-card border-border font-mono"
+                data-testid="input-handle"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label className="font-mono text-xs uppercase tracking-wide text-muted-foreground">Preferred Payment</Label>
+              <div className="flex gap-2 flex-wrap">
+                {(["paypal", "wise", "other"] as PaymentMethod[]).map((m) => (
+                  <OptionButton
+                    key={m}
+                    selected={profile.paymentMethod === m}
+                    onClick={() => setProfile((p) => ({ ...p, paymentMethod: m }))}
+                  >
+                    {m === "paypal" ? "PayPal" : m === "wise" ? "Wise" : "Other"}
+                  </OptionButton>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="font-mono text-xs uppercase tracking-wide text-muted-foreground">How did you find us?</Label>
+              <div className="flex gap-2 flex-wrap">
+                {(["indeed", "upwork", "other"] as Source[]).map((s) => (
+                  <OptionButton
+                    key={s}
+                    selected={profile.source === s}
+                    onClick={() => setProfile((p) => ({ ...p, source: s }))}
+                  >
+                    {s === "indeed" ? "Indeed" : s === "upwork" ? "Upwork" : "Other"}
+                  </OptionButton>
+                ))}
+              </div>
+            </div>
+
+            {profileError && (
+              <p className="text-sm text-destructive font-mono">{profileError}</p>
+            )}
+
+            <Button type="submit" className="w-full h-12 font-mono uppercase tracking-wider" data-testid="button-submit-profile">
+              Join ZedEngine
+            </Button>
+
+            <button
+              type="button"
+              onClick={() => { setStep("code"); setCode(""); setCodError(""); }}
+              className="w-full text-xs text-muted-foreground font-mono hover:text-foreground transition-colors"
+            >
+              ← Back
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -8,7 +8,18 @@ const MY_PROJECTS_PARAMS = { claimedBy: "worker" } as const;
 
 function signOut() {
   localStorage.removeItem("zedengine_role");
+  localStorage.removeItem("zedengine_profile");
   window.dispatchEvent(new Event("zedengine_role_change"));
+}
+
+function getProfile(): { name: string; handle: string } | null {
+  try {
+    const raw = localStorage.getItem("zedengine_profile");
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
 }
 
 type StatusInfo = { label: string; icon: React.ReactNode; order: number };
@@ -122,7 +133,17 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
           )}
         </nav>
 
-        <div className="border-t border-border p-2">
+        <div className="border-t border-border p-2 space-y-1">
+          {!collapsed && (() => {
+            const profile = getProfile();
+            if (!profile) return null;
+            return (
+              <div className="px-2 py-1.5">
+                <p className="text-[13px] font-medium text-foreground/90 truncate">{profile.name}</p>
+                <p className="text-[11px] text-muted-foreground font-mono truncate">{profile.handle}</p>
+              </div>
+            );
+          })()}
           <button
             onClick={() => { signOut(); setLocation("/"); }}
             className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors ${collapsed ? "justify-center" : ""}`}
