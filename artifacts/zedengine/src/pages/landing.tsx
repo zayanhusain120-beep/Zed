@@ -1,46 +1,69 @@
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useHealthCheck, getHealthCheckQueryKey } from "@workspace/api-client-react";
+
+const BG =
+  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80";
 
 export function LandingPage() {
-  const { data: health } = useHealthCheck({ query: { queryKey: getHealthCheckQueryKey() } });
-
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
-      <header className="px-8 py-6 border-b border-border flex justify-between items-center">
-        <div className="flex items-center gap-3">
-          <img src="/logo.svg" alt="ZedEngine Logo" className="w-8 h-8" />
-          <span className="font-mono text-xl font-bold tracking-tighter uppercase">ZedEngine</span>
-        </div>
-        <div className="flex gap-4">
-          <Button asChild variant="ghost" size="sm" data-testid="button-access">
-            <Link href="/access">Log In</Link>
-          </Button>
-        </div>
+    <div className="min-h-screen bg-black text-white flex flex-col overflow-hidden">
+      {/* Background image */}
+      <div className="fixed inset-0 z-0">
+        <img
+          src={BG}
+          alt=""
+          aria-hidden
+          className="w-full h-full object-cover opacity-40"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/60 via-black/30 to-black/80" />
+      </div>
+
+      {/* Header */}
+      <header className="relative z-10 px-8 py-6 flex items-center justify-between">
+        <span className="font-mono text-sm font-semibold tracking-[0.2em] uppercase text-white/70">
+          ZedEngine
+        </span>
+        <Button
+          asChild
+          variant="ghost"
+          size="sm"
+          className="text-white/60 hover:text-white hover:bg-white/10 text-xs tracking-widest uppercase"
+          data-testid="button-access"
+        >
+          <Link href="/access">Log in</Link>
+        </Button>
       </header>
 
-      <main className="flex-1 flex flex-col items-center justify-center text-center px-4">
-        <h1 className="text-5xl md:text-7xl font-sans font-extrabold tracking-tight mb-6 max-w-4xl">
-          PRECISION WORK FOR <br /> PROFESSIONAL MODELERS.
-        </h1>
-        <p className="text-muted-foreground text-lg md:text-xl max-w-2xl mb-12">
-          Fixed-price, high-quality 3D modeling jobs. No bidding wars, no nonsense. Claim a project, deliver excellence, get paid.
+      {/* Hero */}
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center">
+        <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40 mb-6">
+          Fixed-price · 3D Modeling · Remote
         </p>
-        <div className="flex gap-6">
-          <Button size="lg" className="text-lg px-8 py-6" asChild data-testid="button-get-started">
-            <Link href="/signup">Sign Up</Link>
-          </Button>
-        </div>
+
+        <h1 className="text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight leading-[1.08] mb-6 max-w-2xl">
+          Design products.
+          <br />
+          <span className="text-white/50">Get paid.</span>
+        </h1>
+
+        <p className="text-sm md:text-base text-white/40 max-w-md leading-relaxed mb-10">
+          Claim fixed-price 3D modeling projects, create clean production-ready
+          files, and get paid per completed contract.
+        </p>
+
+        <Button
+          asChild
+          className="bg-white text-black hover:bg-white/90 text-sm font-semibold px-8 h-11 rounded-full tracking-wide"
+          data-testid="button-get-started"
+        >
+          <Link href="/access">Apply to join</Link>
+        </Button>
       </main>
 
-      <footer className="py-8 border-t border-border flex flex-col items-center gap-2 text-muted-foreground text-sm">
-        <p>&copy; {new Date().getFullYear()} ZedEngine. All rights reserved.</p>
-        {health && (
-          <p className="text-xs font-mono opacity-50 flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-green-500 inline-block" />
-            System: {health.status}
-          </p>
-        )}
+      {/* Footer */}
+      <footer className="relative z-10 px-8 py-6 flex items-center justify-between text-white/20 text-[11px] font-mono">
+        <span>&copy; {new Date().getFullYear()} ZedEngine</span>
+        <span className="tracking-widest uppercase">Production-ready 3D</span>
       </footer>
     </div>
   );
