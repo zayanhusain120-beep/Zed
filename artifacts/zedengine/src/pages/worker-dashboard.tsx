@@ -25,6 +25,17 @@ function encodeProductKey(product: SheetProduct) {
 /* ─── Available Products (from Sheets) ─────────────────────────────────────── */
 function AvailableTab() {
   const { data: products, isLoading, isError } = useSheetProducts();
+  const { data: dbProjects } = useListProjects(
+    {},
+    { query: { queryKey: getListProjectsQueryKey() } }
+  );
+
+  // Build a set of product names that are already claimed (have a DB project)
+  const claimedTitles = new Set(
+    (dbProjects ?? [])
+      .filter((p) => p.status !== "available")
+      .map((p) => p.title)
+  );
 
   if (isLoading) {
     return (
@@ -56,9 +67,11 @@ function AvailableTab() {
     );
   }
 
+  const availableProducts = products.filter((p) => !claimedTitles.has(p.product_name));
+
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
-      {products.map((product, i) => {
+      {availableProducts.map((product, i) => {
         const heroImg = getHeroImage(product);
         const key = encodeProductKey(product);
         return (

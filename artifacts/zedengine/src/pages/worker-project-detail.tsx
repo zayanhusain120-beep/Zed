@@ -64,7 +64,7 @@ export function WorkerProjectDetail() {
     });
   };
 
-  if (project.claimedBy !== "worker") {
+  if (project.status === "available") {
     return <ProductView project={project} onClaim={handleClaim} claiming={claimMutation.isPending} />;
   }
   return <ClaimedView project={project} projectId={projectId} />;
