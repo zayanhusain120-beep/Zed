@@ -16,6 +16,7 @@ import { WorkerProjectDetail } from "@/pages/worker-project-detail";
 import { AdminDashboard } from "@/pages/admin-dashboard";
 import { AdminProjectForm } from "@/pages/admin-project-form";
 import { AdminProjectDetail } from "@/pages/admin-project-detail";
+import { AdminCatalogDetail } from "@/pages/admin-catalog-detail";
 import { AdminWorkers } from "@/pages/admin-workers";
 
 const queryClient = new QueryClient();
@@ -128,6 +129,13 @@ function AppRoutes() {
         {() => (
           <ProtectedAdminRoute>
             <AdminProjectDetail />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+      <Route path="/admin/catalog/:key">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminCatalogDetail />
           </ProtectedAdminRoute>
         )}
       </Route>
