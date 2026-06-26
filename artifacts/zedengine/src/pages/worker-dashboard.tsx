@@ -19,7 +19,7 @@ const STATUS_BADGE: Record<string, string> = {
 };
 
 function encodeProductKey(product: SheetProduct) {
-  return encodeURIComponent(`${product.product_name}||${product.variant_name}`);
+  return encodeURIComponent(product.product_name);
 }
 
 /* ─── Available Products (from Sheets) ─────────────────────────────────────── */
@@ -90,7 +90,7 @@ function AvailableTab() {
                 </p>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-muted-foreground truncate">
-                    {product.variant_name}
+                    {product.variants}
                   </span>
                   <span className="text-[13px] font-semibold text-foreground shrink-0">
                     ${product.Payout}

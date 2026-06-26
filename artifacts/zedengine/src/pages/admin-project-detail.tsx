@@ -33,11 +33,12 @@ import { Label } from "@/components/ui/label";
 import {
   ArrowLeft, CheckCircle2, DollarSign, Trash2, Edit,
   FileText, Activity, AlertCircle, Flag, CalendarDays,
-  Paperclip, Square,
+  Paperclip, Square, ExternalLink,
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
+import { useSheetProducts, getSections, getDaysOnMarket, type SheetSection } from "@/lib/use-sheet-products";
 
 /* ──────────────────────────────────────────────────────────────────────── */
 
@@ -69,6 +70,7 @@ export function AdminProjectDetail() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const bottomRef = useRef<HTMLDivElement>(null);
+  const { data: sheetProducts } = useSheetProducts();
 
   useEffect(() => {
     if (tab === "activity") bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -76,6 +78,11 @@ export function AdminProjectDetail() {
 
   if (isLoading) return <Spinner />;
   if (!project) return <NotFound />;
+
+  const sheetRow = sheetProducts?.find((p) => p.product_name === project.title) ?? null;
+  const allSheetSections = sheetRow ? getSections(sheetRow) : [];
+  const overviewSheetSections = allSheetSections.slice(0, 2);
+  const expandedSheetSections = allSheetSections.slice(2);
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(projectId) });
@@ -212,11 +219,30 @@ export function AdminProjectDetail() {
                     <ProjectStatusPill status={project.status} />
                   </div>
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
-                  <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
-                  {project.claimedByName && <InfoBlock label="Assigned to" value={project.claimedByName} />}
-                  {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
-                  {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
+                  {sheetRow && (
+                    <InfoBlock
+                      label="Days on Market"
+                      value={(() => { const d = getDaysOnMarket(sheetRow); return d === 0 ? "New today" : `${d} day${d === 1 ? "" : "s"}`; })()}
+                    />
+                  )}
+                  {overviewSheetSections.map((s, i) => (
+                    <SheetsSectionBlock key={i} {...s} />
+                  ))}
+                  {overviewSheetSections.length === 0 && (
+                    <>
+                      <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
+                      {project.claimedByName && <InfoBlock label="Assigned to" value={project.claimedByName} />}
+                      {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
+                      {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
+                    </>
+                  )}
+                  {overviewSheetSections.length > 0 && project.claimedByName && (
+                    <InfoBlock label="Assigned to" value={project.claimedByName} />
+                  )}
                 </div>
+                {expandedSheetSections.length > 0 && expandedSheetSections.map((s, i) => (
+                  <TextBlock key={i} label={s.heading} value={s.body} pre />
+                ))}
                 {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
                 {project.description && <TextBlock label="Description" value={project.description} />}
                 {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}
@@ -470,11 +496,6 @@ function AdminSidebar({
           <p className="text-[13px]">{new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}</p>
         </SidebarSection>
 
-        {/* Payout */}
-        <SidebarSection label="Fixed Payout">
-          <p className="text-[15px] font-semibold">${project.price}</p>
-        </SidebarSection>
-
         {/* Worker */}
         {project.claimedByName && (
           <SidebarSection label="Assigned Worker">
@@ -666,6 +687,23 @@ function TabBtn({ active, onClick, icon, label }: { active: boolean; onClick: ()
     }`}>
       {icon}{label}
     </button>
+  );
+}
+
+function SheetsSectionBlock({ heading, body, link }: SheetSection) {
+  return (
+    <div>
+      {heading && (
+        <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">{heading}</p>
+      )}
+      {body && <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>}
+      {link && (
+        <a href={link} target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors">
+          <ExternalLink className="w-3 h-3" />Open Resource
+        </a>
+      )}
+    </div>
   );
 }
 

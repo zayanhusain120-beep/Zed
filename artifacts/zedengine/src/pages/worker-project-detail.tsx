@@ -26,12 +26,12 @@ import {
 } from "@/components/ui/dialog";
 import {
   ArrowLeft, Flag, CalendarDays, UploadCloud, AlertCircle,
-  FileText, Activity, Paperclip, X, Image,
+  FileText, Activity, Paperclip, X, Image, ExternalLink,
 } from "lucide-react";
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
-import { useSheetProducts, getSections } from "@/lib/use-sheet-products";
+import { useSheetProducts, getSections, getDaysOnMarket, type SheetSection } from "@/lib/use-sheet-products";
 
 const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
 function isImageUrl(url: string) {
@@ -265,8 +265,14 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
               <div className="space-y-5">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
+                  {sheetRow && (
+                    <InfoBlock
+                      label="Days on Market"
+                      value={(() => { const d = getDaysOnMarket(sheetRow); return d === 0 ? "New today" : `${d} day${d === 1 ? "" : "s"}`; })()}
+                    />
+                  )}
                   {overviewSheetSections.map((s, i) => (
-                    <InfoBlock key={i} label={s.heading} value={s.body} />
+                    <SheetsSectionBlock key={i} {...s} />
                   ))}
                   {overviewSheetSections.length === 0 && (
                     <>
@@ -771,6 +777,23 @@ function InfoRow({ label, value }: { label: string; value: string }) {
     <div className="flex items-start justify-between gap-4">
       <span className="text-[12px] text-muted-foreground font-medium shrink-0">{label}</span>
       <span className="text-[13px] text-right leading-snug">{value}</span>
+    </div>
+  );
+}
+
+function SheetsSectionBlock({ heading, body, link }: SheetSection) {
+  return (
+    <div>
+      {heading && (
+        <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">{heading}</p>
+      )}
+      {body && <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>}
+      {link && (
+        <a href={link} target="_blank" rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors">
+          <ExternalLink className="w-3 h-3" />Open Resource
+        </a>
+      )}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { useParams, useLocation, Link } from "wouter";
 import { useState } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { ImageViewer } from "@/components/image-viewer";
@@ -8,7 +8,10 @@ import {
   useSheetProduct,
   useClaimSheetProduct,
   getHeroImage,
+  getVariants,
   getSections,
+  getDaysOnMarket,
+  type SheetSection,
   type SheetProduct,
 } from "@/lib/use-sheet-products";
 
@@ -23,15 +26,13 @@ function getAllImages(product: SheetProduct): string[] {
     product.image_url_4,
     product.image_url_5,
   ].filter(Boolean);
-
   if (!hero) return rest;
-  // put hero first, deduplicate
   return [hero, ...rest.filter((u) => u !== hero)];
 }
 
-/* ── section components ──────────────────────────────────────────────────── */
+/* ── section block with optional link ───────────────────────────────────── */
 
-function SectionBlock({ heading, body }: { heading: string; body: string }) {
+function SectionBlock({ heading, body, link }: SheetSection) {
   return (
     <div>
       {heading && (
@@ -40,7 +41,18 @@ function SectionBlock({ heading, body }: { heading: string; body: string }) {
         </p>
       )}
       {body && (
-        <p className="text-sm text-foreground/80 leading-relaxed whitespace-pre-wrap">{body}</p>
+        <p className="text-sm leading-relaxed whitespace-pre-wrap">{body}</p>
+      )}
+      {link && (
+        <a
+          href={link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-medium text-blue-400 hover:text-blue-300 transition-colors"
+        >
+          <ExternalLink className="w-3 h-3" />
+          Open Resource
+        </a>
       )}
     </div>
   );
@@ -54,12 +66,16 @@ export function SheetsProductPage() {
   const { toast } = useToast();
   const [claiming, setClaiming] = useState(false);
 
-  // decode key → productName + variantName
   const decoded = decodeURIComponent(key ?? "");
-  const [productName, variantName] = decoded.split("||");
+  // key is now just the product_name (encoded)
+  const productName = decoded.split("||")[0];
 
-  const { data: product, isLoading, isError } = useSheetProduct(productName, variantName);
+  const { data: product, isLoading, isError } = useSheetProduct(productName);
   const claimMutation = useClaimSheetProduct();
+
+  // Variant selection
+  const variants = product ? getVariants(product) : [];
+  const [selectedVariant, setSelectedVariant] = useState<string>("");
 
   if (isLoading) {
     return (
@@ -81,11 +97,18 @@ export function SheetsProductPage() {
   const allSections = getSections(product);
   const overviewSections = allSections.slice(0, 2);
   const expandedSections = allSections.slice(2);
+  const daysOnMarket = getDaysOnMarket(product);
+
+  const claimVariant = selectedVariant || variants[0] || undefined;
 
   const handleClaim = () => {
+    if (variants.length > 1 && !selectedVariant) {
+      toast({ title: "Please select a size", variant: "destructive" });
+      return;
+    }
     setClaiming(true);
     claimMutation.mutate(
-      { productName: product.product_name, variantName: product.variant_name },
+      { productName: product.product_name, variantName: claimVariant },
       {
         onSuccess: (data) => {
           toast({ title: "Project claimed!" });
@@ -126,19 +149,36 @@ export function SheetsProductPage() {
                 3D Modeling Project
               </p>
               <h1 className="text-2xl font-semibold tracking-tight">{product.product_name}</h1>
-              {product.variant_name && (
-                <p className="text-sm text-muted-foreground mt-1">{product.variant_name}</p>
-              )}
             </div>
 
-            {/* Payout */}
-            <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-semibold">${product.Payout}</span>
-              <span className="text-sm text-muted-foreground">fixed payout</span>
-            </div>
+            {/* Variant selector */}
+            {variants.length > 0 && (
+              <div>
+                <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-2">
+                  Size
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {variants.map((v) => (
+                    <button
+                      key={v}
+                      onClick={() => setSelectedVariant(v)}
+                      className={[
+                        "px-3 py-1.5 rounded-lg text-[12px] font-medium border transition-colors",
+                        selectedVariant === v || (!selectedVariant && v === variants[0])
+                          ? "border-foreground bg-foreground text-background"
+                          : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                      ].join(" ")}
+                    >
+                      {v}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Overview box */}
             <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
+              {/* Payout */}
               <div>
                 <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">
                   Payout
@@ -146,8 +186,17 @@ export function SheetsProductPage() {
                 <p className="text-xl font-semibold">${product.Payout}</p>
               </div>
 
+              {/* Days on market */}
+              <div>
+                <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">
+                  Days on Market
+                </p>
+                <p className="text-sm">{daysOnMarket === 0 ? "New today" : `${daysOnMarket} day${daysOnMarket === 1 ? "" : "s"}`}</p>
+              </div>
+
+              {/* Sections 1–2 with links */}
               {overviewSections.map((s, i) => (
-                <SectionBlock key={i} heading={s.heading} body={s.body} />
+                <SectionBlock key={i} {...s} />
               ))}
             </div>
 
@@ -162,12 +211,12 @@ export function SheetsProductPage() {
               {claiming || claimMutation.isPending ? "Claiming…" : "Claim Project"}
             </Button>
 
-            {/* Expanded sections */}
+            {/* Expanded sections 3–6 */}
             {expandedSections.length > 0 && (
               <div className="space-y-5 pt-2">
                 {expandedSections.map((s, i) => (
                   <div key={i} className="pt-4 border-t border-border">
-                    <SectionBlock heading={s.heading} body={s.body} />
+                    <SectionBlock {...s} />
                   </div>
                 ))}
               </div>

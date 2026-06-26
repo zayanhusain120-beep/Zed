@@ -15,7 +15,7 @@ async function fetchSheets(): Promise<any[]> {
   const url = process.env["SHEETS_ENDPOINT"];
   if (!url) throw new Error("SHEETS_ENDPOINT environment variable is not set");
 
-  const res = await fetch(url);
+  const res = await fetch(`${url}?sheet=replit-feed`);
   if (!res.ok) throw new Error(`Sheets fetch failed: ${res.status}`);
   const json = await res.json() as { data: any[] };
   cache = { data: json.data, ts: now };

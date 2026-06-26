@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export type SheetProduct = {
   product_name: string;
-  variant_name: string;
+  variants: string; // comma-separated, e.g. "14 Inches, 16 Inches"
   image_url_1: string;
   image_url_2: string;
   image_url_3: string;
@@ -10,10 +10,13 @@ export type SheetProduct = {
   image_url_5: string;
   hero_image_number: number;
   Payout: number;
+  "Date Created": string; // ISO timestamp
   "Section-heading-1": string;
   "Body-1": string;
+  "Link-1": string;
   "Section-heading-2": string;
   "Body-2": string;
+  "Link-2": string;
   "Section-heading-3": string;
   "Body-3": string;
   "Section-heading-4": string;
@@ -24,6 +27,12 @@ export type SheetProduct = {
   "Body-6": string;
 };
 
+export type SheetSection = {
+  heading: string;
+  body: string;
+  link?: string;
+};
+
 export function getHeroImage(product: SheetProduct): string | null {
   const n = product.hero_image_number;
   if (!n) return product.image_url_1 || null;
@@ -31,16 +40,27 @@ export function getHeroImage(product: SheetProduct): string | null {
   return (product[key] as string) || product.image_url_1 || null;
 }
 
-export function getSections(
-  product: SheetProduct
-): Array<{ heading: string; body: string }> {
-  const sections: Array<{ heading: string; body: string }> = [];
+export function getVariants(product: SheetProduct): string[] {
+  if (!product.variants) return [];
+  return product.variants.split(",").map((v) => v.trim()).filter(Boolean);
+}
+
+export function getSections(product: SheetProduct): SheetSection[] {
+  const sections: SheetSection[] = [];
   for (let i = 1; i <= 6; i++) {
     const heading = (product[`Section-heading-${i}` as keyof SheetProduct] as string ?? "").trim();
     const body = (product[`Body-${i}` as keyof SheetProduct] as string ?? "").trim();
-    if (heading || body) sections.push({ heading, body });
+    const rawLink = i <= 2 ? (product[`Link-${i}` as keyof SheetProduct] as string ?? "").trim() : "";
+    const link = rawLink || undefined;
+    if (heading || body) sections.push({ heading, body, link });
   }
   return sections;
+}
+
+export function getDaysOnMarket(product: SheetProduct): number {
+  const created = new Date(product["Date Created"]);
+  if (isNaN(created.getTime())) return 0;
+  return Math.floor((Date.now() - created.getTime()) / (1000 * 60 * 60 * 24));
 }
 
 function getHeaders(): HeadersInit {
@@ -67,13 +87,9 @@ export function useSheetProducts() {
   });
 }
 
-export function useSheetProduct(productName: string, variantName?: string) {
+export function useSheetProduct(productName: string) {
   const { data: products, ...rest } = useSheetProducts();
-  const product = products?.find(
-    (p) =>
-      p.product_name === productName &&
-      (!variantName || p.variant_name === variantName)
-  ) ?? null;
+  const product = products?.find((p) => p.product_name === productName) ?? null;
   return { data: product, ...rest };
 }
 
