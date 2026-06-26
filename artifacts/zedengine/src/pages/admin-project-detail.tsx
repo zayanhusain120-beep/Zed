@@ -533,123 +533,59 @@ function AdminSidebar({
   );
 }
 
-/* ─── Photo markup editor ─────────────────────────────────────────────────── */
-
-function PhotoMarkupEditor({
-  src,
-  onDone,
-  onCancel,
-}: {
-  src: string;
-  onDone: (dataUrl: string) => void;
-  onCancel: () => void;
-}) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [drawing, setDrawing] = useState(false);
-  const lastPos = useRef<{ x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    const img = new Image();
-    img.onload = () => {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      canvas.getContext("2d")!.drawImage(img, 0, 0);
-    };
-    img.src = src;
-  }, [src]);
-
-  function pos(e: React.MouseEvent<HTMLCanvasElement>) {
-    const c = canvasRef.current!;
-    const r = c.getBoundingClientRect();
-    return {
-      x: (e.clientX - r.left) * (c.width / r.width),
-      y: (e.clientY - r.top)  * (c.height / r.height),
-    };
-  }
-
-  function onMouseDown(e: React.MouseEvent<HTMLCanvasElement>) {
-    setDrawing(true);
-    lastPos.current = pos(e);
-  }
-
-  function onMouseMove(e: React.MouseEvent<HTMLCanvasElement>) {
-    if (!drawing || !lastPos.current) return;
-    const c = canvasRef.current!;
-    const ctx = c.getContext("2d")!;
-    const p = pos(e);
-    ctx.beginPath();
-    ctx.strokeStyle = "#ef4444";
-    ctx.lineWidth = Math.max(3, c.width / 250);
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.moveTo(lastPos.current.x, lastPos.current.y);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-    lastPos.current = p;
-  }
-
-  function onMouseUp() { setDrawing(false); lastPos.current = null; }
-
-  function handleClear() {
-    const img = new Image();
-    img.onload = () => {
-      const c = canvasRef.current;
-      if (!c) return;
-      const ctx = c.getContext("2d")!;
-      ctx.clearRect(0, 0, c.width, c.height);
-      ctx.drawImage(img, 0, 0);
-    };
-    img.src = src;
-  }
-
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-black/96 backdrop-blur-sm">
-      <div className="flex items-center justify-between px-5 py-3 border-b border-white/10 shrink-0">
-        <div>
-          <p className="text-sm font-semibold text-white">Annotate Photo</p>
-          <p className="text-xs text-white/40 mt-0.5">Draw with your mouse to mark changes — red pen</p>
-        </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="ghost" onClick={handleClear} className="text-white/50 hover:text-white text-xs">Clear</Button>
-          <Button size="sm" variant="ghost" onClick={onCancel} className="text-white/50 hover:text-white text-xs">Cancel</Button>
-          <Button size="sm" onClick={() => onDone(canvasRef.current!.toDataURL("image/png"))}
-            className="bg-orange-600 hover:bg-orange-500 text-white text-xs">Done</Button>
-        </div>
-      </div>
-      <div className="flex-1 overflow-auto flex items-center justify-center p-6">
-        <canvas
-          ref={canvasRef}
-          onMouseDown={onMouseDown}
-          onMouseMove={onMouseMove}
-          onMouseUp={onMouseUp}
-          onMouseLeave={onMouseUp}
-          className="max-w-full rounded-lg shadow-2xl"
-          style={{ maxHeight: "calc(100vh - 100px)", cursor: "crosshair", userSelect: "none" }}
-        />
-      </div>
-    </div>
-  );
-}
-
 /* ─── Change item row ─────────────────────────────────────────────────────── */
 
 type ChangeItem = { id: string; text: string; imageDataUrl: string | null };
 
 function ChangeItemRow({
-  index, change, total, onChangeText, onRemove, onAddPhoto, onEditMarkup,
+  index, change, total, onChangeText, onRemove, onSetImage,
 }: {
   index: number;
   change: ChangeItem;
   total: number;
   onChangeText: (t: string) => void;
   onRemove: () => void;
-  onAddPhoto: () => void;
-  onEditMarkup: () => void;
+  onSetImage: (dataUrl: string | null) => void;
 }) {
+  const [dragOver, setDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function readFile(file: File) {
+    if (!file.type.startsWith("image/")) return;
+    const reader = new FileReader();
+    reader.onload = (e) => onSetImage(e.target?.result as string);
+    reader.readAsDataURL(file);
+  }
+
+  function onDragOver(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(true);
+  }
+
+  function onDragLeave() { setDragOver(false); }
+
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setDragOver(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) readFile(file);
+  }
+
+  function onFileInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) readFile(file);
+    e.target.value = "";
+  }
+
   return (
-    <div className="rounded-xl border border-border bg-zinc-900/40 p-3 space-y-2.5">
+    <div
+      className={`rounded-xl border bg-zinc-900/40 p-3 space-y-2.5 transition-colors ${
+        dragOver ? "border-orange-500/60 bg-orange-950/10" : "border-border"
+      }`}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <div className="flex items-center justify-between">
         <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
           Change {index + 1}
@@ -669,21 +605,22 @@ function ChangeItemRow({
         data-testid={`input-change-${index}`}
       />
       {change.imageDataUrl ? (
-        <div className="relative group inline-block">
-          <img src={change.imageDataUrl} alt="Markup"
-            className="h-20 w-auto rounded-lg border border-border object-cover" />
-          <button type="button" onClick={onEditMarkup}
-            className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/55 opacity-0 group-hover:opacity-100 transition-opacity text-white text-[11px] font-semibold">
-            Edit Markup
+        <div className="flex items-center gap-2">
+          <img src={change.imageDataUrl} alt={`Change ${index + 1}`}
+            className="h-16 w-auto rounded-lg border border-border object-cover" />
+          <button type="button" onClick={() => onSetImage(null)}
+            className="text-[11px] text-muted-foreground/50 hover:text-destructive transition-colors">
+            Remove photo
           </button>
         </div>
       ) : (
-        <button type="button" onClick={onAddPhoto}
+        <button type="button" onClick={() => fileInputRef.current?.click()}
           className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
           <Paperclip className="w-3 h-3" />
-          Add annotated photo
+          {dragOver ? "Drop to attach photo" : "Attach photo — or drag & drop"}
         </button>
       )}
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onFileInput} />
     </div>
   );
 }
@@ -703,18 +640,12 @@ function RequestRevisionModal({
   const [submissionId, setSubmissionId] = useState(latestId);
   const [name, setName] = useState("");
   const [changes, setChanges] = useState<ChangeItem[]>([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
-  const [markupSrc, setMarkupSrc] = useState<string | null>(null);
-  const [markupIdx, setMarkupIdx] = useState<number | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const activeFileIdx = useRef<number | null>(null);
 
   useEffect(() => {
     if (open) {
       setSubmissionId(submissions[submissions.length - 1]?.id ?? 0);
       setName("");
       setChanges([{ id: crypto.randomUUID(), text: "", imageDataUrl: null }]);
-      setMarkupSrc(null);
-      setMarkupIdx(null);
     }
   }, [open]);
 
@@ -727,29 +658,8 @@ function RequestRevisionModal({
   const updateText = (idx: number, text: string) =>
     setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, text } : c));
 
-  const openFileDialog = (idx: number) => {
-    activeFileIdx.current = idx;
-    fileInputRef.current?.click();
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || activeFileIdx.current === null) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      setMarkupSrc(ev.target?.result as string);
-      setMarkupIdx(activeFileIdx.current);
-    };
-    reader.readAsDataURL(file);
-    e.target.value = "";
-  };
-
-  const handleMarkupDone = (dataUrl: string) => {
-    if (markupIdx === null) return;
-    setChanges((prev) => prev.map((c, i) => i === markupIdx ? { ...c, imageDataUrl: dataUrl } : c));
-    setMarkupSrc(null);
-    setMarkupIdx(null);
-  };
+  const setImage = (idx: number, dataUrl: string | null) =>
+    setChanges((prev) => prev.map((c, i) => i === idx ? { ...c, imageDataUrl: dataUrl } : c));
 
   const canSubmit = !!submissionId && name.trim().length > 0 && changes.some((c) => c.text.trim().length > 0);
 
@@ -766,15 +676,6 @@ function RequestRevisionModal({
 
   return (
     <>
-      {markupSrc && (
-        <PhotoMarkupEditor
-          src={markupSrc}
-          onDone={handleMarkupDone}
-          onCancel={() => { setMarkupSrc(null); setMarkupIdx(null); }}
-        />
-      )}
-      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
-
       <Dialog open={open} onOpenChange={onClose}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -830,8 +731,7 @@ function RequestRevisionModal({
                     total={changes.length}
                     onChangeText={(t) => updateText(idx, t)}
                     onRemove={() => removeChange(idx)}
-                    onAddPhoto={() => openFileDialog(idx)}
-                    onEditMarkup={() => { setMarkupSrc(changes[idx].imageDataUrl); setMarkupIdx(idx); }}
+                    onSetImage={(dataUrl) => setImage(idx, dataUrl)}
                   />
                 ))}
               </div>

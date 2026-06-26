@@ -24,10 +24,11 @@ export function ChatInput({
   const [content, setContent] = useState("");
   const [file, setFile] = useState<AttachedFile | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  const canSend = (content.trim().length > 0 || !!file) && !isPending && !disabled;
+  const canSend = (content.trim().length > 0 || !!file) && !isPending && !disabled && !uploading;
 
   const reset = () => { setContent(""); setFile(null); };
 
@@ -49,16 +50,18 @@ export function ChatInput({
     el.style.height = Math.min(el.scrollHeight, 120) + "px";
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files?.[0];
-    if (!picked) return;
-    e.target.value = "";
+  async function uploadFile(picked: File) {
     setUploading(true);
     try {
       const role = localStorage.getItem("zedengine_role") ?? "worker";
+      const workerId = localStorage.getItem("zedengine_worker_id") ?? "";
       const form = new FormData();
       form.append("file", picked);
-      const res = await fetch("/api/upload", { method: "POST", headers: { "X-Role": role }, body: form });
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "X-Role": role, ...(workerId ? { "X-Worker-Id": workerId } : {}) },
+        body: form,
+      });
       if (!res.ok) throw new Error("Upload failed");
       const data = await res.json();
       setFile({ url: data.url, name: data.fileName ?? picked.name });
@@ -67,12 +70,49 @@ export function ChatInput({
     } finally {
       setUploading(false);
     }
+  }
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    if (!picked) return;
+    e.target.value = "";
+    await uploadFile(picked);
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!disabled && !uploading) setDragOver(true);
+  };
+
+  const handleDragLeave = () => setDragOver(false);
+
+  const handleDrop = async (e: React.DragEvent) => {
+    e.preventDefault();
+    setDragOver(false);
+    if (disabled || uploading) return;
+    const picked = e.dataTransfer.files?.[0];
+    if (picked) await uploadFile(picked);
   };
 
   const isImage = file && isImageUrl(file.url);
 
   return (
-    <div className="border-t border-border bg-background/95 backdrop-blur px-4 py-3">
+    <div
+      className={`border-t border-border bg-background/95 backdrop-blur px-4 py-3 transition-colors ${
+        dragOver ? "bg-orange-950/10 border-t-orange-700/40" : ""
+      }`}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Drag hint */}
+      {dragOver && (
+        <div className="mb-2 flex items-center gap-2 text-xs text-orange-400 font-medium">
+          <Paperclip className="w-3.5 h-3.5" />
+          Drop to attach
+        </div>
+      )}
+
       {/* File preview */}
       {file && (
         <div className="mb-2 relative inline-block">
@@ -98,7 +138,12 @@ export function ChatInput({
         <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex items-end">
           <textarea
             ref={textareaRef}
-            placeholder={disabled ? "Chat unavailable" : uploading ? "Uploading…" : placeholder}
+            placeholder={
+              disabled ? "Chat unavailable" :
+              uploading ? "Uploading…" :
+              dragOver ? "Drop file to attach…" :
+              placeholder
+            }
             value={content}
             onChange={handleChange}
             onKeyDown={handleKeyDown}
@@ -112,7 +157,7 @@ export function ChatInput({
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled || isPending || uploading}
-          title="Attach image or file"
+          title="Attach image or file — or drag & drop"
           className="w-9 h-9 flex items-center justify-center rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary disabled:opacity-40 transition-colors"
         >
           {uploading
