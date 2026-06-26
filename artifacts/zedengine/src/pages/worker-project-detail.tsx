@@ -31,7 +31,7 @@ import {
 import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
-import { useSheetProducts, getSections, getDaysOnMarket, type SheetSection } from "@/lib/use-sheet-products";
+import { useSheetProducts, getSections, getDaysOnMarket, getHeroImage, type SheetSection } from "@/lib/use-sheet-products";
 
 const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
 function isImageUrl(url: string) {
@@ -205,11 +205,6 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
     });
   };
 
-  const allImages = [
-    ...(project.coverImage ? [project.coverImage] : []),
-    ...(project.referenceImages ?? []),
-  ];
-
   const STATUS_BADGE: Record<string, string> = {
     claimed: "border-blue-500/30 text-blue-400",
     needs_review: "border-amber-500/30 text-amber-400",
@@ -218,6 +213,24 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
     complete: "border-emerald-500/30 text-emerald-400",
     paid: "border-zinc-600 text-zinc-400",
   };
+
+  const dbImages = [
+    ...(project.coverImage ? [project.coverImage] : []),
+    ...(project.referenceImages ?? []),
+  ];
+  const sheetImages: string[] = sheetRow
+    ? [
+        getHeroImage(sheetRow),
+        sheetRow.image_url_1,
+        sheetRow.image_url_2,
+        sheetRow.image_url_3,
+        sheetRow.image_url_4,
+        sheetRow.image_url_5,
+      ]
+        .filter(Boolean)
+        .filter((url, idx, arr) => arr.indexOf(url) === idx) as string[]
+    : [];
+  const allImages = dbImages.length > 0 ? dbImages : sheetImages;
 
   const canChat = !["approved", "complete", "paid"].includes(project.status);
   const canSubmit = ["claimed", "revisions_requested"].includes(project.status);
