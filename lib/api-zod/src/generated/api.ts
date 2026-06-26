@@ -133,6 +133,7 @@ export const ListProjectsResponseItem = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -181,6 +182,7 @@ export const CreateProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -212,6 +214,7 @@ export const GetProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -261,6 +264,7 @@ export const UpdateProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -302,6 +306,7 @@ export const ClaimProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -333,6 +338,7 @@ export const UnclaimProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -364,6 +370,7 @@ export const ApproveProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -395,6 +402,7 @@ export const CompleteProjectResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })
@@ -426,6 +434,7 @@ export const MarkProjectPaidResponse = zod.object({
 })),
   "claimedBy": zod.string().nullish(),
   "claimedByName": zod.string().nullish(),
+  "claimedAt": zod.string().nullish(),
   "createdAt": zod.string(),
   "updatedAt": zod.string().nullish()
 })

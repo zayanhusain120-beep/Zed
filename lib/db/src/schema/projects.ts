@@ -20,6 +20,7 @@ export const projectsTable = pgTable("projects", {
   milestones: json("milestones").$type<Milestone[]>().notNull().default([]),
   claimedBy: text("claimed_by"),
   claimedByName: text("claimed_by_name"),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 });

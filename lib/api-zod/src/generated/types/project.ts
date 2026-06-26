@@ -32,6 +32,8 @@ export interface Project {
   claimedBy?: string | null;
   /** @nullable */
   claimedByName?: string | null;
+  /** @nullable */
+  claimedAt?: string | null;
   createdAt: string;
   /** @nullable */
   updatedAt?: string | null;

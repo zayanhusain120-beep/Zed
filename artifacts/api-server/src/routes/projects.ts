@@ -52,6 +52,7 @@ function serializeProject(p: typeof projectsTable.$inferSelect) {
     price: parseFloat(p.price as unknown as string),
     referenceImages: p.referenceImages ?? [],
     milestones: (p.milestones as any[]) ?? [],
+    claimedAt: p.claimedAt?.toISOString() ?? null,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt?.toISOString() ?? null,
   };
@@ -210,7 +211,7 @@ router.post("/projects/:id/unclaim", requireRole, async (req: any, res): Promise
 
   const [project] = await db
     .update(projectsTable)
-    .set({ claimedBy: null, claimedByName: null, status: "available" })
+    .set({ claimedBy: null, claimedByName: null, claimedAt: null, status: "available" })
     .where(eq(projectsTable.id, params.data.id))
     .returning();
 

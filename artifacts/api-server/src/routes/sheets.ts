@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq } from "drizzle-orm";
+import { eq, and, or } from "drizzle-orm";
 import { db, projectsTable, workersTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -69,6 +69,21 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
   if (!productName) { res.status(400).json({ error: "productName is required" }); return; }
   if (!workerId) { res.status(400).json({ error: "Worker ID missing" }); return; }
 
+  // Check if worker is already blocked from claiming
+  const blockingProjects = await db
+    .select()
+    .from(projectsTable)
+    .where(
+      and(
+        eq(projectsTable.claimedBy, workerId),
+        or(eq(projectsTable.status, "claimed"), eq(projectsTable.status, "revisions_requested"))
+      )
+    );
+  if (blockingProjects.length > 0) {
+    res.status(400).json({ error: "Submit your current project before claiming a new one." });
+    return;
+  }
+
   const sheets = await fetchSheets();
   const row = sheets.find((r) => r.product_name === productName);
   if (!row) { res.status(404).json({ error: "Product not found in sheet" }); return; }
@@ -79,6 +94,7 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
   const payout = parseFloat(row["Payout"]) || 0;
   const deadline = new Date();
   deadline.setFullYear(deadline.getFullYear() + 1);
+  const now = new Date();
 
   const [project] = await db
     .insert(projectsTable)
@@ -90,6 +106,7 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
       claimedBy: workerId,
       claimedByName: worker?.name ?? "Worker",
       sizeRequirements: variantName || null,
+      claimedAt: now,
     })
     .returning();
 

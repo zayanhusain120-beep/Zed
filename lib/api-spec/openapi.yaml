@@ -571,6 +571,8 @@ components:
           type: ["string", "null"]
         claimedByName:
           type: ["string", "null"]
+        claimedAt:
+          type: ["string", "null"]
         createdAt:
           type: string
         updatedAt:
