@@ -265,6 +265,13 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
               <div className="space-y-5">
                 <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
                   <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
+                  {sheetRow && (sheetRow.variants || sheetRow.variant_type) && (
+                    <div>
+                      <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">Deliverables</p>
+                      {sheetRow.variants && <p className="text-sm">Variants: {sheetRow.variants}</p>}
+                      {sheetRow.variant_type && <p className="text-sm text-muted-foreground">{sheetRow.variant_type}</p>}
+                    </div>
+                  )}
                   {sheetRow && (
                     <InfoBlock
                       label="Days on Market"

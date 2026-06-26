@@ -70,9 +70,7 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
   if (!workerId) { res.status(400).json({ error: "Worker ID missing" }); return; }
 
   const sheets = await fetchSheets();
-  const row = sheets.find(
-    (r) => r.product_name === productName && (!variantName || r.variant_name === variantName)
-  );
+  const row = sheets.find((r) => r.product_name === productName);
   if (!row) { res.status(404).json({ error: "Product not found in sheet" }); return; }
 
   // Get worker name

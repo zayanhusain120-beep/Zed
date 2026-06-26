@@ -8,7 +8,6 @@ import {
   useSheetProduct,
   useClaimSheetProduct,
   getHeroImage,
-  getVariants,
   getSections,
   getDaysOnMarket,
   type SheetSection,
@@ -73,10 +72,6 @@ export function SheetsProductPage() {
   const { data: product, isLoading, isError } = useSheetProduct(productName);
   const claimMutation = useClaimSheetProduct();
 
-  // Variant selection
-  const variants = product ? getVariants(product) : [];
-  const [selectedVariant, setSelectedVariant] = useState<string>("");
-
   if (isLoading) {
     return (
       <div className="flex-1 flex items-center justify-center py-32">
@@ -99,16 +94,10 @@ export function SheetsProductPage() {
   const expandedSections = allSections.slice(2);
   const daysOnMarket = getDaysOnMarket(product);
 
-  const claimVariant = selectedVariant || variants[0] || undefined;
-
   const handleClaim = () => {
-    if (variants.length > 1 && !selectedVariant) {
-      toast({ title: "Please select a size", variant: "destructive" });
-      return;
-    }
     setClaiming(true);
     claimMutation.mutate(
-      { productName: product.product_name, variantName: claimVariant },
+      { productName: product.product_name },
       {
         onSuccess: (data) => {
           toast({ title: "Project claimed!" });
@@ -151,31 +140,6 @@ export function SheetsProductPage() {
               <h1 className="text-2xl font-semibold tracking-tight">{product.product_name}</h1>
             </div>
 
-            {/* Variant selector */}
-            {variants.length > 0 && (
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-2">
-                  Size
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {variants.map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => setSelectedVariant(v)}
-                      className={[
-                        "px-3 py-1.5 rounded-lg text-[12px] font-medium border transition-colors",
-                        selectedVariant === v || (!selectedVariant && v === variants[0])
-                          ? "border-foreground bg-foreground text-background"
-                          : "border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground",
-                      ].join(" ")}
-                    >
-                      {v}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Overview box */}
             <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
               {/* Payout */}
@@ -185,6 +149,21 @@ export function SheetsProductPage() {
                 </p>
                 <p className="text-xl font-semibold">${product.Payout}</p>
               </div>
+
+              {/* Deliverables */}
+              {(product.variants || product.variant_type) && (
+                <div>
+                  <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">
+                    Deliverables
+                  </p>
+                  {product.variants && (
+                    <p className="text-sm">Variants: {product.variants}</p>
+                  )}
+                  {product.variant_type && (
+                    <p className="text-sm text-muted-foreground">{product.variant_type}</p>
+                  )}
+                </div>
+              )}
 
               {/* Days on market */}
               <div>

@@ -5,7 +5,6 @@ import { ImageViewer } from "@/components/image-viewer";
 import {
   useSheetProduct,
   getHeroImage,
-  getVariants,
   getSections,
   getDaysOnMarket,
   type SheetSection,
@@ -107,7 +106,6 @@ export function AdminCatalogDetail() {
   const overviewSections = allSections.slice(0, 2);
   const expandedSections = allSections.slice(2);
   const daysOnMarket = getDaysOnMarket(product);
-  const variants = getVariants(product);
 
   return (
     <div className="min-h-full">
@@ -156,24 +154,6 @@ export function AdminCatalogDetail() {
               <h1 className="text-2xl font-semibold tracking-tight">{product.product_name}</h1>
             </div>
 
-            {variants.length > 0 && (
-              <div>
-                <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-2">
-                  Sizes
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {variants.map((v) => (
-                    <span
-                      key={v}
-                      className="px-3 py-1.5 rounded-lg text-[12px] font-medium border border-border text-muted-foreground"
-                    >
-                      {v}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
             <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
               <div>
                 <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">
@@ -181,6 +161,21 @@ export function AdminCatalogDetail() {
                 </p>
                 <p className="text-xl font-semibold">${product.Payout}</p>
               </div>
+
+              {/* Deliverables */}
+              {(product.variants || product.variant_type) && (
+                <div>
+                  <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">
+                    Deliverables
+                  </p>
+                  {product.variants && (
+                    <p className="text-sm">Variants: {product.variants}</p>
+                  )}
+                  {product.variant_type && (
+                    <p className="text-sm text-muted-foreground">{product.variant_type}</p>
+                  )}
+                </div>
+              )}
 
               <div>
                 <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">

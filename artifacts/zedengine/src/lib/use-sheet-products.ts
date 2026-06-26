@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 export type SheetProduct = {
   product_name: string;
+  variant_type: string; // e.g. "Height", "Width"
   variants: string; // comma-separated, e.g. "14 Inches, 16 Inches"
   image_url_1: string;
   image_url_2: string;
