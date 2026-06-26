@@ -321,63 +321,65 @@ export function RevisionRequestCard({
   const parsedChanges = parseChanges(revision.requestedChanges);
 
   return (
-    <div className={`rounded-xl border px-3 py-3 ${
+    <div className={`rounded-2xl border overflow-hidden ${
       isAddressed
-        ? "bg-emerald-950/10 border-emerald-900/20"
+        ? "border-emerald-900/30"
         : isInProgress
-        ? "bg-blue-950/20 border-blue-900/20"
-        : "bg-orange-950/20 border-orange-900/30"
+        ? "border-blue-900/30"
+        : "border-orange-900/40"
     }`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2.5 min-w-0 flex-1">
-          <span className="flex-shrink-0 mt-0.5">{statusIcon}</span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2 mb-1.5">
-              <span className="text-[11px] font-bold text-muted-foreground">R{revision.revisionNumber}</span>
-              <time className="text-[10px] text-muted-foreground/60">{fmtDate(revision.createdAt)}</time>
-            </div>
-            <p className="text-[13px] font-semibold leading-tight mb-2">{revision.title}</p>
+      {/* Header */}
+      <div className={`flex items-center justify-between gap-3 px-4 py-2.5 ${
+        isAddressed
+          ? "bg-emerald-950/30"
+          : isInProgress
+          ? "bg-blue-950/30"
+          : "bg-orange-950/30"
+      }`}>
+        <div className="flex items-center gap-2">
+          {statusIcon}
+          <span className="text-[12px] font-bold">Revision {revision.revisionNumber}</span>
+          <time className="text-[11px] text-muted-foreground/60">{fmtDate(revision.createdAt)}</time>
+        </div>
+        <StatusPill status={revision.status} />
+      </div>
 
-            {parsedChanges ? (
-              <div className="space-y-3">
-                {parsedChanges.map((change, idx) => (
-                  <div key={idx} className="space-y-1.5">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
-                        Change {idx + 1}
-                      </span>
-                    </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{change.text}</p>
-                    {/* Support both new imageUrls[] and legacy imageDataUrl */}
-                    {(change.imageUrls && change.imageUrls.length > 0) ? (
-                      <div className="flex flex-wrap gap-2 mt-1">
-                        {change.imageUrls.map((url, i) => (
-                          <a key={i} href={url} target="_blank" rel="noreferrer">
-                            <img src={url} alt={`Change ${idx + 1} photo ${i + 1}`}
-                              className="max-h-36 w-auto rounded-lg border border-border object-contain hover:opacity-90 transition-opacity" />
-                          </a>
-                        ))}
-                      </div>
-                    ) : change.imageDataUrl ? (
-                      <img src={change.imageDataUrl} alt={`Change ${idx + 1}`}
-                        className="max-h-48 w-auto rounded-lg border border-border object-contain mt-1" />
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground leading-relaxed whitespace-pre-wrap">{revision.requestedChanges}</p>
-            )}
-          </div>
-        </div>
-        <div className="flex-shrink-0">
-          <StatusPill status={revision.status} />
-        </div>
+      {/* Body — changes listed directly, separated by thin dividers */}
+      <div className="px-4 py-3 space-y-4">
+        {parsedChanges ? (
+          parsedChanges.map((change, idx) => (
+            <div key={idx} className={idx > 0 ? "pt-4 border-t border-border/50" : ""}>
+              {parsedChanges.length > 1 && (
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/50 mb-1.5">
+                  Change {idx + 1}
+                </p>
+              )}
+              <p className="text-sm leading-relaxed whitespace-pre-wrap">{change.text}</p>
+              {(change.imageUrls && change.imageUrls.length > 0) ? (
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {change.imageUrls.map((url, i) => (
+                    <a key={i} href={url} target="_blank" rel="noreferrer">
+                      <img src={url} alt={`photo ${i + 1}`}
+                        className="max-h-52 w-auto rounded-xl border border-border object-contain hover:opacity-90 transition-opacity" />
+                    </a>
+                  ))}
+                </div>
+              ) : change.imageDataUrl ? (
+                <a href={change.imageDataUrl} target="_blank" rel="noreferrer" className="mt-3 block">
+                  <img src={change.imageDataUrl} alt="reference"
+                    className="max-h-52 w-auto rounded-xl border border-border object-contain hover:opacity-90 transition-opacity" />
+                </a>
+              ) : null}
+            </div>
+          ))
+        ) : (
+          <p className="text-sm leading-relaxed whitespace-pre-wrap">{revision.requestedChanges}</p>
+        )}
       </div>
 
       {/* Worker actions */}
       {viewerRole === "worker" && !isAddressed && onUpdate && (
-        <div className="flex gap-2 mt-3 pt-2 border-t border-border">
+        <div className="flex gap-2 px-4 pb-3 pt-0">
           {!isInProgress && (
             <button
               onClick={() => onUpdate(revision.id, "in_progress")}
