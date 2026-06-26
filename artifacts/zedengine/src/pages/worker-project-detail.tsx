@@ -345,25 +345,21 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
 
             {/* Chat + submit */}
             {canChat && (
-              <div className="border-t border-border bg-background/95 backdrop-blur px-4 py-3 flex items-center gap-2 shrink-0">
-                <div className="flex-1">
-                  <ChatInput
-                    placeholder="Message admin…"
-                    isPending={createMessage.isPending}
-                    onSend={handleSendMessage}
-                  />
-                </div>
-                {canSubmit && (
+              <ChatInput
+                placeholder="Message admin…"
+                isPending={createMessage.isPending}
+                onSend={handleSendMessage}
+                action={canSubmit ? (
                   <Button
                     onClick={() => setShowSubmitModal(true)}
-                    className="h-10 px-4 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold gap-2"
+                    className="h-9 px-3 shrink-0 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold gap-1.5 whitespace-nowrap"
                     data-testid="button-open-submit-modal"
                   >
-                    <UploadCloud className="w-4 h-4" />
-                    Submit Deliverable
+                    <UploadCloud className="w-3.5 h-3.5" />
+                    Submit
                   </Button>
-                )}
-              </div>
+                ) : undefined}
+              />
             )}
           </div>
 

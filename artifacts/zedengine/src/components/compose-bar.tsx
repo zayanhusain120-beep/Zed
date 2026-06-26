@@ -7,6 +7,7 @@ interface ChatInputProps {
   placeholder?: string;
   disabled?: boolean;
   isPending?: boolean;
+  action?: React.ReactNode;
   onSend: (content: string, file?: AttachedFile) => void;
 }
 
@@ -19,6 +20,7 @@ export function ChatInput({
   placeholder = "Send a message…",
   disabled = false,
   isPending = false,
+  action,
   onSend,
 }: ChatInputProps) {
   const [content, setContent] = useState("");
@@ -105,7 +107,6 @@ export function ChatInput({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Drag hint */}
       {dragOver && (
         <div className="mb-2 flex items-center gap-2 text-xs text-orange-400 font-medium">
           <Paperclip className="w-3.5 h-3.5" />
@@ -113,7 +114,6 @@ export function ChatInput({
         </div>
       )}
 
-      {/* File preview */}
       {file && (
         <div className="mb-2 relative inline-block">
           {isImage ? (
@@ -133,7 +133,6 @@ export function ChatInput({
         </div>
       )}
 
-      {/* Input row */}
       <div className="flex items-end gap-2">
         <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-2xl px-4 py-2.5 flex items-end">
           <textarea
@@ -173,6 +172,8 @@ export function ChatInput({
         >
           <Send className="w-4 h-4" />
         </button>
+
+        {action}
       </div>
 
       <input

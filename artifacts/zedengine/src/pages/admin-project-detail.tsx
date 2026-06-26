@@ -714,15 +714,9 @@ function RequestRevisionModal({
 
             {/* Change items */}
             <div>
-              <div className="flex items-center justify-between mb-2.5">
-                <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Suggested Changes
-                </Label>
-                <button type="button" onClick={addChange}
-                  className="text-[11px] font-medium text-orange-400 hover:text-orange-300 transition-colors">
-                  + Add change
-                </button>
-              </div>
+              <Label className="text-[12px] font-semibold uppercase tracking-wider text-muted-foreground mb-2.5 block">
+                Suggested Changes
+              </Label>
               <div className="space-y-3">
                 {changes.map((change, idx) => (
                   <ChangeItemRow
@@ -737,6 +731,10 @@ function RequestRevisionModal({
                   />
                 ))}
               </div>
+              <button type="button" onClick={addChange}
+                className="mt-2.5 text-[11px] font-medium text-orange-400 hover:text-orange-300 transition-colors">
+                + Add change
+              </button>
             </div>
           </div>
 
