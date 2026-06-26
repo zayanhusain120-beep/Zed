@@ -587,34 +587,28 @@ function ChangeItemRow({
 
   return (
     <div
-      className={`rounded-xl border bg-zinc-900/40 p-3 space-y-2.5 transition-colors ${
-        dragOver ? "border-orange-500/60 bg-orange-950/10" : "border-border"
-      }`}
+      className="space-y-2"
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
     >
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-          Change {index + 1}
-        </span>
+      <div className="relative">
+        <Textarea
+          placeholder="Describe the requested change…"
+          value={change.text}
+          onChange={(e) => onChangeText(e.target.value)}
+          className={`rounded-xl h-24 text-sm resize-none transition-colors ${dragOver ? "border-orange-500/60 bg-orange-950/10" : ""}`}
+          data-testid={`input-change-${index}`}
+        />
         {total > 1 && (
           <button type="button" onClick={onRemove}
-            className="text-[11px] text-muted-foreground/40 hover:text-destructive transition-colors">
+            className="absolute top-2 right-2 text-[10px] text-muted-foreground/40 hover:text-destructive transition-colors">
             Remove
           </button>
         )}
       </div>
-      <Textarea
-        placeholder="Describe what needs to change…"
-        value={change.text}
-        onChange={(e) => onChangeText(e.target.value)}
-        className="rounded-lg h-20 text-sm resize-none"
-        data-testid={`input-change-${index}`}
-      />
-      {/* Photo previews */}
       {(change.imageUrls ?? []).length > 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 px-1">
           {change.imageUrls.map((url) => (
             <div key={url} className="relative group">
               <img src={url} alt="Reference" className="h-16 w-auto rounded-lg border border-border object-cover" />
@@ -633,11 +627,11 @@ function ChangeItemRow({
         type="button"
         onClick={() => fileInputRef.current?.click()}
         disabled={uploading}
-        className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+        className="flex items-center gap-1.5 text-[11px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 px-1"
       >
         {uploading
           ? <><div className="w-3 h-3 rounded-full border border-muted border-t-foreground animate-spin" /> Uploading…</>
-          : <><Paperclip className="w-3 h-3" />{dragOver ? "Drop to attach" : "Add photo — or drag & drop"}</>
+          : <><Paperclip className="w-3 h-3" />{dragOver ? "Drop to attach" : "Add photo"}</>
         }
       </button>
       <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden" onChange={onFileInput} />
