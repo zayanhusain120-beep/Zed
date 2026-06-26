@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, asc } from "drizzle-orm";
-import { db, messagesTable, projectsTable } from "@workspace/db";
+import { db, messagesTable, projectsTable, workersTable } from "@workspace/db";
 import {
   ListMessagesParams,
   ListMessagesResponse,
@@ -67,8 +67,19 @@ router.post("/projects/:id/messages", requireRole, async (req: any, res): Promis
   if (!project) { res.status(404).json({ error: "Project not found" }); return; }
 
   const senderRole = req.userRole as "worker" | "admin";
-  const senderId = senderRole;
-  const senderName = senderRole === "admin" ? "Admin" : "Worker";
+  let senderId: string = senderRole;
+  let senderName = senderRole === "admin" ? "Admin" : "Worker";
+
+  if (senderRole === "worker") {
+    const workerId = req.headers["x-worker-id"];
+    if (workerId && typeof workerId === "string") {
+      const [w] = await db.select().from(workersTable).where(eq(workersTable.id, workerId));
+      if (w) {
+        senderId = w.id;
+        senderName = w.name.split(" ")[0]; // first name only
+      }
+    }
+  }
 
   const [message] = await db
     .insert(messagesTable)

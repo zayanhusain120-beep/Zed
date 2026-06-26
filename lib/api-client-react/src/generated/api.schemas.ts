@@ -235,6 +235,61 @@ export interface RevisionRequestUpdate {
   status?: RevisionRequestUpdateStatus;
 }
 
+export type WorkerPaymentMethod = typeof WorkerPaymentMethod[keyof typeof WorkerPaymentMethod];
+
+
+export const WorkerPaymentMethod = {
+  paypal: 'paypal',
+  wise: 'wise',
+  other: 'other',
+} as const;
+
+export type WorkerSource = typeof WorkerSource[keyof typeof WorkerSource];
+
+
+export const WorkerSource = {
+  indeed: 'indeed',
+  upwork: 'upwork',
+  other: 'other',
+} as const;
+
+export interface Worker {
+  id: string;
+  name: string;
+  email: string;
+  handle: string;
+  paymentMethod: WorkerPaymentMethod;
+  source: WorkerSource;
+  createdAt: string;
+}
+
+export type WorkerInputPaymentMethod = typeof WorkerInputPaymentMethod[keyof typeof WorkerInputPaymentMethod];
+
+
+export const WorkerInputPaymentMethod = {
+  paypal: 'paypal',
+  wise: 'wise',
+  other: 'other',
+} as const;
+
+export type WorkerInputSource = typeof WorkerInputSource[keyof typeof WorkerInputSource];
+
+
+export const WorkerInputSource = {
+  indeed: 'indeed',
+  upwork: 'upwork',
+  other: 'other',
+} as const;
+
+export interface WorkerInput {
+  id: string;
+  name: string;
+  email: string;
+  handle: string;
+  paymentMethod: WorkerInputPaymentMethod;
+  source: WorkerInputSource;
+}
+
 export type UserRole = typeof UserRole[keyof typeof UserRole];
 
 

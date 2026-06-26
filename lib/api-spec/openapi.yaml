@@ -22,8 +22,42 @@ tags:
     description: Revision request operations
   - name: users
     description: User operations
+  - name: workers
+    description: Worker profile operations
 
 paths:
+  /workers:
+    get:
+      operationId: listWorkers
+      tags: [workers]
+      summary: List all registered workers (admin only)
+      responses:
+        "200":
+          description: List of workers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Worker"
+    post:
+      operationId: registerWorker
+      tags: [workers]
+      summary: Register or retrieve a worker profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerInput"
+      responses:
+        "200":
+          description: Existing or newly created worker
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
+
   /healthz:
     get:
       operationId: healthCheck
@@ -708,6 +742,46 @@ components:
         status:
           type: string
           enum: [requested, in_progress, addressed]
+
+    Worker:
+      type: object
+      required: [id, name, email, handle, paymentMethod, source, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        handle:
+          type: string
+        paymentMethod:
+          type: string
+          enum: [paypal, wise, other]
+        source:
+          type: string
+          enum: [indeed, upwork, other]
+        createdAt:
+          type: string
+
+    WorkerInput:
+      type: object
+      required: [id, name, email, handle, paymentMethod, source]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        handle:
+          type: string
+        paymentMethod:
+          type: string
+          enum: [paypal, wise, other]
+        source:
+          type: string
+          enum: [indeed, upwork, other]
 
     User:
       type: object

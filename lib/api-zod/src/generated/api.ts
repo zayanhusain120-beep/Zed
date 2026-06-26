@@ -9,6 +9,44 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary List all registered workers (admin only)
+ */
+export const ListWorkersResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "handle": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "createdAt": zod.string()
+})
+export const ListWorkersResponse = zod.array(ListWorkersResponseItem)
+
+
+/**
+ * @summary Register or retrieve a worker profile
+ */
+export const RegisterWorkerBody = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "handle": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "source": zod.enum(['indeed', 'upwork', 'other'])
+})
+
+export const RegisterWorkerResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "handle": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "createdAt": zod.string()
+})
+
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

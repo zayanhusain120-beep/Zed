@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { registerWorker } from "@workspace/api-client-react";
 
 const WORKER_CODE = "18963";
 const ADMIN_CODE = "200611";
@@ -71,6 +72,14 @@ export function PasscodePage() {
     }
 
     if (trimmed === WORKER_CODE) {
+      // Returning worker — already registered, skip the form
+      const existingId = localStorage.getItem("zedengine_worker_id");
+      if (existingId) {
+        localStorage.setItem("zedengine_role", "worker");
+        window.dispatchEvent(new Event("zedengine_role_change"));
+        setLocation("/dashboard");
+        return;
+      }
       setStep("profile");
       return;
     }
@@ -79,7 +88,9 @@ export function PasscodePage() {
     setCode("");
   };
 
-  const handleProfileSubmit = (e: React.FormEvent) => {
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const { name, email, handle } = profile;
 
@@ -87,10 +98,39 @@ export function PasscodePage() {
     if (!email.trim() || !email.includes("@")) { setProfileError("A valid email is required."); return; }
     if (!handle.trim()) { setProfileError("Handle is required."); return; }
 
-    localStorage.setItem("zedengine_role", "worker");
-    localStorage.setItem("zedengine_profile", JSON.stringify(profile));
-    window.dispatchEvent(new Event("zedengine_role_change"));
-    setLocation("/dashboard");
+    setSubmitting(true);
+    setProfileError("");
+
+    try {
+      // Get or create a stable UUID for this worker
+      let workerId = localStorage.getItem("zedengine_worker_id");
+      if (!workerId) {
+        workerId = crypto.randomUUID();
+      }
+
+      const formattedHandle = handle.startsWith("@") ? handle : `@${handle}`;
+
+      await registerWorker({
+        id: workerId,
+        name: name.trim(),
+        email: email.trim(),
+        handle: formattedHandle,
+        paymentMethod: profile.paymentMethod,
+        source: profile.source,
+      });
+
+      localStorage.setItem("zedengine_worker_id", workerId);
+      localStorage.setItem("zedengine_role", "worker");
+      localStorage.setItem("zedengine_profile", JSON.stringify({
+        ...profile,
+        handle: formattedHandle,
+      }));
+      window.dispatchEvent(new Event("zedengine_role_change"));
+      setLocation("/dashboard");
+    } catch {
+      setProfileError("Something went wrong. Please try again.");
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -208,8 +248,8 @@ export function PasscodePage() {
               <p className="text-sm text-destructive font-mono">{profileError}</p>
             )}
 
-            <Button type="submit" className="w-full h-12 font-mono uppercase tracking-wider" data-testid="button-submit-profile">
-              Join ZedEngine
+            <Button type="submit" disabled={submitting} className="w-full h-12 font-mono uppercase tracking-wider" data-testid="button-submit-profile">
+              {submitting ? "Joining..." : "Join ZedEngine"}
             </Button>
 
             <button

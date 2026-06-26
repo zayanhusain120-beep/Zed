@@ -7,8 +7,8 @@ import { getListProjectsQueryKey } from "@workspace/api-client-react";
 const MY_PROJECTS_PARAMS = { claimedBy: "worker" } as const;
 
 function signOut() {
+  // Keep zedengine_worker_id and zedengine_profile so returning workers auto-login
   localStorage.removeItem("zedengine_role");
-  localStorage.removeItem("zedengine_profile");
   window.dispatchEvent(new Event("zedengine_role_change"));
 }
 

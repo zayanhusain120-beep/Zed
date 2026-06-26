@@ -5,6 +5,7 @@ import messagesRouter from "./messages";
 import usersRouter from "./users";
 import uploadRouter from "./upload";
 import submissionsRouter from "./submissions";
+import workersRouter from "./workers";
 
 const router: IRouter = Router();
 
@@ -14,5 +15,6 @@ router.use(messagesRouter);
 router.use(usersRouter);
 router.use(uploadRouter);
 router.use(submissionsRouter);
+router.use(workersRouter);
 
 export default router;

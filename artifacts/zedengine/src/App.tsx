@@ -14,6 +14,7 @@ import { WorkerProjectDetail } from "@/pages/worker-project-detail";
 import { AdminDashboard } from "@/pages/admin-dashboard";
 import { AdminProjectForm } from "@/pages/admin-project-form";
 import { AdminProjectDetail } from "@/pages/admin-project-detail";
+import { AdminWorkers } from "@/pages/admin-workers";
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -24,10 +25,17 @@ function getStoredRole(): "worker" | "admin" | null {
   return null;
 }
 
+function getStoredWorkerId(): string | null {
+  return localStorage.getItem("zedengine_worker_id");
+}
+
 setExtraHeadersGetter((): Record<string, string> => {
   const role = getStoredRole();
-  if (role) return { "X-Role": role };
-  return {};
+  const headers: Record<string, string> = {};
+  if (role) headers["X-Role"] = role;
+  const workerId = getStoredWorkerId();
+  if (workerId) headers["X-Worker-Id"] = workerId;
+  return headers;
 });
 
 function ProtectedWorkerRoute({ children }: { children: React.ReactNode }) {
@@ -110,6 +118,13 @@ function AppRoutes() {
         {() => (
           <ProtectedAdminRoute>
             <AdminProjectDetail />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+      <Route path="/admin/workers">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminWorkers />
           </ProtectedAdminRoute>
         )}
       </Route>

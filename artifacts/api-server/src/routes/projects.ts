@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, and, desc } from "drizzle-orm";
-import { db, projectsTable, messagesTable, submissionsTable } from "@workspace/db";
+import { db, projectsTable, messagesTable, submissionsTable, workersTable } from "@workspace/db";
 import {
   ListProjectsQueryParams,
   ListProjectsResponse,
@@ -86,7 +86,15 @@ router.get("/projects", requireRole, async (req: any, res): Promise<void> => {
     if (s === "revision") s = "revisions_requested";
     conditions.push(eq(projectsTable.status, s));
   }
-  if (query.data.claimedBy) conditions.push(eq(projectsTable.claimedBy, query.data.claimedBy));
+  if (query.data.claimedBy) {
+    // When a worker requests their own projects, translate "worker" to their actual UUID
+    let claimedByValue = query.data.claimedBy;
+    if (claimedByValue === "worker" && req.userRole === "worker") {
+      const workerId = req.headers["x-worker-id"];
+      if (workerId && typeof workerId === "string") claimedByValue = workerId;
+    }
+    conditions.push(eq(projectsTable.claimedBy, claimedByValue));
+  }
 
   const projects = conditions.length > 0
     ? await db.select().from(projectsTable).where(and(...conditions))
@@ -170,9 +178,16 @@ router.post("/projects/:id/claim", requireRole, async (req: any, res): Promise<v
   if (!existing) { res.status(404).json({ error: "Project not found" }); return; }
   if (existing.status !== "available") { res.status(400).json({ error: "Project is not available to claim" }); return; }
 
+  const workerId = (req.headers["x-worker-id"] as string) || "worker";
+  let workerName = "Worker";
+  if (workerId !== "worker") {
+    const [w] = await db.select().from(workersTable).where(eq(workersTable.id, workerId));
+    if (w) workerName = w.name;
+  }
+
   const [project] = await db
     .update(projectsTable)
-    .set({ claimedBy: "worker", claimedByName: "Worker", status: "claimed" })
+    .set({ claimedBy: workerId, claimedByName: workerName, status: "claimed" })
     .where(eq(projectsTable.id, params.data.id))
     .returning();
 
