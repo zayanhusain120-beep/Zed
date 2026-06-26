@@ -20,6 +20,8 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccessCodeInput,
+  AccessCodeResult,
   DashboardStats,
   HealthStatus,
   ListProjectsParams,
@@ -36,7 +38,8 @@ import type {
   SubmissionWithRevisions,
   User,
   Worker,
-  WorkerInput
+  WorkerInput,
+  WorkerSuspendInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -65,6 +68,76 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getVerifyCodeUrl = () => {
+
+
+
+
+  return `/api/verify-code`
+}
+
+/**
+ * @summary Verify an access code (admin or worker)
+ */
+export const verifyCode = async (accessCodeInput: AccessCodeInput, options?: RequestInit): Promise<AccessCodeResult> => {
+
+  return customFetch<AccessCodeResult>(getVerifyCodeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(accessCodeInput)
+  }
+);}
+
+
+
+
+export const getVerifyCodeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyCode>>, TError,{data: BodyType<AccessCodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof verifyCode>>, TError,{data: BodyType<AccessCodeInput>}, TContext> => {
+
+const mutationKey = ['verifyCode'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof verifyCode>>, {data: BodyType<AccessCodeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  verifyCode(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type VerifyCodeMutationResult = NonNullable<Awaited<ReturnType<typeof verifyCode>>>
+    export type VerifyCodeMutationBody = BodyType<AccessCodeInput>
+    export type VerifyCodeMutationError = ErrorType<void>
+
+    /**
+ * @summary Verify an access code (admin or worker)
+ */
+export const useVerifyCode = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof verifyCode>>, TError,{data: BodyType<AccessCodeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof verifyCode>>,
+        TError,
+        {data: BodyType<AccessCodeInput>},
+        TContext
+      > => {
+      return useMutation(getVerifyCodeMutationOptions(options));
+    }
 
 export const getListWorkersUrl = () => {
 
@@ -152,7 +225,7 @@ export const getRegisterWorkerUrl = () => {
 }
 
 /**
- * @summary Register or retrieve a worker profile
+ * @summary Register a new worker profile
  */
 export const registerWorker = async (workerInput: WorkerInput, options?: RequestInit): Promise<Worker> => {
 
@@ -200,7 +273,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RegisterWorkerMutationError = ErrorType<unknown>
 
     /**
- * @summary Register or retrieve a worker profile
+ * @summary Register a new worker profile
  */
 export const useRegisterWorker = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerWorker>>, TError,{data: BodyType<WorkerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -211,6 +284,77 @@ export const useRegisterWorker = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getRegisterWorkerMutationOptions(options));
+    }
+
+export const getUpdateWorkerSuspendUrl = (id: string,) => {
+
+
+
+
+  return `/api/workers/${id}/suspend`
+}
+
+/**
+ * @summary Suspend or unsuspend a worker (admin only)
+ */
+export const updateWorkerSuspend = async (id: string,
+    workerSuspendInput: WorkerSuspendInput, options?: RequestInit): Promise<Worker> => {
+
+  return customFetch<Worker>(getUpdateWorkerSuspendUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(workerSuspendInput)
+  }
+);}
+
+
+
+
+export const getUpdateWorkerSuspendMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkerSuspend>>, TError,{id: string;data: BodyType<WorkerSuspendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWorkerSuspend>>, TError,{id: string;data: BodyType<WorkerSuspendInput>}, TContext> => {
+
+const mutationKey = ['updateWorkerSuspend'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWorkerSuspend>>, {id: string;data: BodyType<WorkerSuspendInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateWorkerSuspend(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWorkerSuspendMutationResult = NonNullable<Awaited<ReturnType<typeof updateWorkerSuspend>>>
+    export type UpdateWorkerSuspendMutationBody = BodyType<WorkerSuspendInput>
+    export type UpdateWorkerSuspendMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Suspend or unsuspend a worker (admin only)
+ */
+export const useUpdateWorkerSuspend = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkerSuspend>>, TError,{id: string;data: BodyType<WorkerSuspendInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateWorkerSuspend>>,
+        TError,
+        {id: string;data: BodyType<WorkerSuspendInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateWorkerSuspendMutationOptions(options));
     }
 
 export const getHealthCheckUrl = () => {

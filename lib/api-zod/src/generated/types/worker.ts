@@ -12,8 +12,11 @@ export interface Worker {
   id: string;
   name: string;
   email: string;
-  handle: string;
   paymentMethod: WorkerPaymentMethod;
+  paymentHandle: string;
   source: WorkerSource;
+  /** @nullable */
+  accessCode?: string | null;
+  suspended: boolean;
   createdAt: string;
 }

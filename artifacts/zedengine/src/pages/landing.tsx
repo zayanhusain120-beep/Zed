@@ -13,8 +13,8 @@ export function LandingPage() {
           <span className="font-mono text-xl font-bold tracking-tighter uppercase">ZedEngine</span>
         </div>
         <div className="flex gap-4">
-          <Button asChild variant="ghost" data-testid="button-access">
-            <Link href="/access">Access Platform</Link>
+          <Button asChild variant="ghost" size="sm" data-testid="button-access">
+            <Link href="/access">Log In</Link>
           </Button>
         </div>
       </header>
@@ -28,7 +28,7 @@ export function LandingPage() {
         </p>
         <div className="flex gap-6">
           <Button size="lg" className="text-lg px-8 py-6" asChild data-testid="button-get-started">
-            <Link href="/access">Browse Projects</Link>
+            <Link href="/signup">Sign Up</Link>
           </Button>
         </div>
       </main>

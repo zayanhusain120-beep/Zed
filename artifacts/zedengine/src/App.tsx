@@ -9,6 +9,7 @@ import { AdminLayout } from "@/components/admin-layout";
 
 import { LandingPage } from "@/pages/landing";
 import { PasscodePage } from "@/pages/passcode";
+import { SignupPage } from "@/pages/signup";
 import { WorkerDashboard } from "@/pages/worker-dashboard";
 import { WorkerProjectDetail } from "@/pages/worker-project-detail";
 import { AdminDashboard } from "@/pages/admin-dashboard";
@@ -75,6 +76,7 @@ function AppRoutes() {
     <Switch>
       <Route path="/" component={HomeRedirect} />
       <Route path="/access" component={PasscodePage} />
+      <Route path="/signup" component={SignupPage} />
 
       {/* Worker routes — all wrapped in sidebar layout */}
       <Route path="/dashboard">

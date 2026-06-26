@@ -257,9 +257,12 @@ export interface Worker {
   id: string;
   name: string;
   email: string;
-  handle: string;
   paymentMethod: WorkerPaymentMethod;
+  paymentHandle: string;
   source: WorkerSource;
+  /** @nullable */
+  accessCode?: string | null;
+  suspended: boolean;
   createdAt: string;
 }
 
@@ -285,9 +288,32 @@ export interface WorkerInput {
   id: string;
   name: string;
   email: string;
-  handle: string;
   paymentMethod: WorkerInputPaymentMethod;
+  paymentHandle: string;
   source: WorkerInputSource;
+}
+
+export interface WorkerSuspendInput {
+  suspended: boolean;
+}
+
+export interface AccessCodeInput {
+  code: string;
+}
+
+export type AccessCodeResultRole = typeof AccessCodeResultRole[keyof typeof AccessCodeResultRole];
+
+
+export const AccessCodeResultRole = {
+  admin: 'admin',
+  worker: 'worker',
+} as const;
+
+export interface AccessCodeResult {
+  role: AccessCodeResultRole;
+  /** @nullable */
+  workerId?: string | null;
+  worker?: Worker;
 }
 
 export type UserRole = typeof UserRole[keyof typeof UserRole];

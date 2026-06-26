@@ -1,4 +1,4 @@
-import { pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, timestamp, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -6,9 +6,11 @@ export const workersTable = pgTable("workers", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull(),
-  handle: text("handle").notNull().unique(),
   paymentMethod: text("payment_method").notNull().default("paypal"),
+  paymentHandle: text("payment_handle").notNull().default(""),
   source: text("source").notNull().default("other"),
+  accessCode: text("access_code"),
+  suspended: boolean("suspended").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

@@ -9,29 +9,55 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Verify an access code (admin or worker)
+ */
+export const VerifyCodeBody = zod.object({
+  "code": zod.string()
+})
+
+export const VerifyCodeResponse = zod.object({
+  "role": zod.enum(['admin', 'worker']),
+  "workerId": zod.string().nullish(),
+  "worker": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "accessCode": zod.string().nullish(),
+  "suspended": zod.boolean(),
+  "createdAt": zod.string()
+}).optional()
+})
+
+
+/**
  * @summary List all registered workers (admin only)
  */
 export const ListWorkersResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
-  "handle": zod.string(),
   "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
   "source": zod.enum(['indeed', 'upwork', 'other']),
+  "accessCode": zod.string().nullish(),
+  "suspended": zod.boolean(),
   "createdAt": zod.string()
 })
 export const ListWorkersResponse = zod.array(ListWorkersResponseItem)
 
 
 /**
- * @summary Register or retrieve a worker profile
+ * @summary Register a new worker profile
  */
 export const RegisterWorkerBody = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
-  "handle": zod.string(),
   "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
   "source": zod.enum(['indeed', 'upwork', 'other'])
 })
 
@@ -39,9 +65,35 @@ export const RegisterWorkerResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
-  "handle": zod.string(),
   "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
   "source": zod.enum(['indeed', 'upwork', 'other']),
+  "accessCode": zod.string().nullish(),
+  "suspended": zod.boolean(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Suspend or unsuspend a worker (admin only)
+ */
+export const UpdateWorkerSuspendParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const UpdateWorkerSuspendBody = zod.object({
+  "suspended": zod.boolean()
+})
+
+export const UpdateWorkerSuspendResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "accessCode": zod.string().nullish(),
+  "suspended": zod.boolean(),
   "createdAt": zod.string()
 })
 

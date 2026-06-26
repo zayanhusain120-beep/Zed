@@ -12,7 +12,7 @@ export interface WorkerInput {
   id: string;
   name: string;
   email: string;
-  handle: string;
   paymentMethod: WorkerInputPaymentMethod;
+  paymentHandle: string;
   source: WorkerInputSource;
 }

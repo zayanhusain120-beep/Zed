@@ -26,6 +26,27 @@ tags:
     description: Worker profile operations
 
 paths:
+  /verify-code:
+    post:
+      operationId: verifyCode
+      tags: [workers]
+      summary: Verify an access code (admin or worker)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessCodeInput"
+      responses:
+        "200":
+          description: Verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessCodeResult"
+        "401":
+          description: Invalid or suspended code
+
   /workers:
     get:
       operationId: listWorkers
@@ -43,7 +64,7 @@ paths:
     post:
       operationId: registerWorker
       tags: [workers]
-      summary: Register or retrieve a worker profile
+      summary: Register a new worker profile
       requestBody:
         required: true
         content:
@@ -52,7 +73,32 @@ paths:
               $ref: "#/components/schemas/WorkerInput"
       responses:
         "200":
-          description: Existing or newly created worker
+          description: Newly created worker with generated access code
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Worker"
+
+  /workers/{id}/suspend:
+    patch:
+      operationId: updateWorkerSuspend
+      tags: [workers]
+      summary: Suspend or unsuspend a worker (admin only)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkerSuspendInput"
+      responses:
+        "200":
+          description: Updated worker
           content:
             application/json:
               schema:
@@ -745,7 +791,7 @@ components:
 
     Worker:
       type: object
-      required: [id, name, email, handle, paymentMethod, source, createdAt]
+      required: [id, name, email, paymentMethod, paymentHandle, source, suspended, createdAt]
       properties:
         id:
           type: string
@@ -753,20 +799,24 @@ components:
           type: string
         email:
           type: string
-        handle:
-          type: string
         paymentMethod:
           type: string
           enum: [paypal, wise, other]
+        paymentHandle:
+          type: string
         source:
           type: string
           enum: [indeed, upwork, other]
+        accessCode:
+          type: ["string", "null"]
+        suspended:
+          type: boolean
         createdAt:
           type: string
 
     WorkerInput:
       type: object
-      required: [id, name, email, handle, paymentMethod, source]
+      required: [id, name, email, paymentMethod, paymentHandle, source]
       properties:
         id:
           type: string
@@ -774,14 +824,40 @@ components:
           type: string
         email:
           type: string
-        handle:
-          type: string
         paymentMethod:
           type: string
           enum: [paypal, wise, other]
+        paymentHandle:
+          type: string
         source:
           type: string
           enum: [indeed, upwork, other]
+
+    WorkerSuspendInput:
+      type: object
+      required: [suspended]
+      properties:
+        suspended:
+          type: boolean
+
+    AccessCodeInput:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+
+    AccessCodeResult:
+      type: object
+      required: [role]
+      properties:
+        role:
+          type: string
+          enum: [admin, worker]
+        workerId:
+          type: ["string", "null"]
+        worker:
+          $ref: "#/components/schemas/Worker"
 
     User:
       type: object
