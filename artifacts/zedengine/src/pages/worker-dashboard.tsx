@@ -170,40 +170,30 @@ function GraduateDialog({
   );
 }
 
-/* ─── Sample mode banner ─────────────────────────────────────────────────── */
+/* ─── Graduation CTA (only shown when a sample project is approved) ─────── */
 function SampleModeBanner({ onGraduate }: { onGraduate: () => void }) {
   const workerId = localStorage.getItem("zedengine_worker_id") ?? "";
   const { data: projects } = useListProjects({}, { query: { queryKey: getListProjectsQueryKey(), refetchInterval: 10000 } });
   const myProjects = (projects ?? []).filter((p) => p.claimedBy === workerId);
   const hasApproved = myProjects.some((p) => p.status === "approved" || p.status === "complete" || p.status === "paid");
 
-  if (hasApproved) {
-    return (
-      <div className="w-full bg-emerald-950/60 border-b border-emerald-500/30 px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Star className="w-4 h-4 text-emerald-400 fill-emerald-400 shrink-0" />
-          <p className="text-sm text-emerald-300 font-medium">
-            Your sample project was approved! You're ready for the full dashboard.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          className="bg-emerald-500 hover:bg-emerald-400 text-black font-semibold shrink-0"
-          onClick={onGraduate}
-        >
-          Enter full dashboard →
-        </Button>
-      </div>
-    );
-  }
+  if (!hasApproved) return null;
 
   return (
-    <div className="w-full bg-amber-950/50 border-b border-amber-500/20 px-6 py-3 flex items-center gap-3">
-      <FlaskConical className="w-4 h-4 text-amber-400 shrink-0" />
-      <p className="text-sm text-amber-300/80">
-        <span className="font-semibold text-amber-300">Sample Test Mode</span>
-        {" "}— Claim and complete the sample project below to unlock the full project catalog.
-      </p>
+    <div className="w-full bg-emerald-950/60 border-b border-emerald-500/30 px-6 py-3 flex items-center justify-between gap-4">
+      <div className="flex items-center gap-3">
+        <Star className="w-4 h-4 text-emerald-400 fill-emerald-400 shrink-0" />
+        <p className="text-sm text-emerald-300 font-medium">
+          Your sample project was approved! You're ready for the full dashboard.
+        </p>
+      </div>
+      <Button
+        size="sm"
+        className="bg-emerald-500 hover:bg-emerald-400 text-black font-semibold shrink-0"
+        onClick={onGraduate}
+      >
+        Enter full dashboard →
+      </Button>
     </div>
   );
 }

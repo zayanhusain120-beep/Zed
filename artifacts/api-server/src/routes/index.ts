@@ -9,6 +9,7 @@ import workersRouter from "./workers";
 import sheetsRouter from "./sheets";
 import storageRouter from "./storage";
 import screeningRouter from "./screening";
+import emailOtpRouter from "./email-otp";
 
 const router: IRouter = Router();
 
@@ -22,5 +23,6 @@ router.use(workersRouter);
 router.use(sheetsRouter);
 router.use(storageRouter);
 router.use(screeningRouter);
+router.use(emailOtpRouter);
 
 export default router;

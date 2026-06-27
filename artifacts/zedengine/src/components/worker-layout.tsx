@@ -1,18 +1,17 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useListProjects } from "@workspace/api-client-react";
-import { Grid3X3, LogOut, PanelLeft, AlertTriangle, Clock, CheckCircle2, Send, DollarSign, User } from "lucide-react";
+import { Grid3X3, LogOut, PanelLeft, AlertTriangle, Clock, CheckCircle2, Send, DollarSign, User, FlaskConical } from "lucide-react";
 import { getListProjectsQueryKey } from "@workspace/api-client-react";
 
 const MY_PROJECTS_PARAMS = { claimedBy: "worker" } as const;
 
 function signOut() {
-  // Keep zedengine_worker_id and zedengine_profile so returning workers auto-login
   localStorage.removeItem("zedengine_role");
   window.dispatchEvent(new Event("zedengine_role_change"));
 }
 
-function getProfile(): { name: string; handle: string } | null {
+function getProfile(): any {
   try {
     const raw = localStorage.getItem("zedengine_profile");
     if (!raw) return null;
@@ -44,12 +43,27 @@ function getStatusInfo(status: string): StatusInfo {
   }
 }
 
+function SampleModeBanner() {
+  return (
+    <div className="shrink-0 bg-amber-950/50 border-b border-amber-500/20 px-5 py-2.5 flex items-center gap-2.5">
+      <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+      <span className="text-xs text-amber-300/80">
+        <span className="font-semibold text-amber-300">Sample Mode</span>
+        {" "}— Practice projects only. Complete and get approved to unlock the full catalog.
+      </span>
+    </div>
+  );
+}
+
 export function WorkerLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => {
     return localStorage.getItem("zedengine_sidebar_collapsed") === "true";
   });
   const [, setLocation] = useLocation();
   const [location] = useLocation();
+
+  const profile = getProfile();
+  const isSampleMode = !!profile?.sampleMode;
 
   const { data: myProjects } = useListProjects(MY_PROJECTS_PARAMS, {
     query: {
@@ -143,7 +157,6 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
 
         <div className="border-t border-border p-2 space-y-1">
           {!collapsed && (() => {
-            const profile = getProfile();
             if (!profile) return null;
             return (
               <div className="px-2 py-1.5">
@@ -163,7 +176,10 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-y-auto min-w-0">{children}</main>
+      <main className="flex-1 overflow-hidden min-w-0 flex flex-col">
+        {isSampleMode && <SampleModeBanner />}
+        <div className="flex-1 overflow-y-auto">{children}</div>
+      </main>
     </div>
   );
 }
