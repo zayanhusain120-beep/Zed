@@ -71,7 +71,21 @@ export class ObjectStorageService {
   }
 
   async searchPublicObject(filePath: string): Promise<File | null> {
-    for (const searchPath of this.getPublicObjectSearchPaths()) {
+    // Build candidate paths: configured search paths + bucket root fallback
+    const searchPaths = this.getPublicObjectSearchPaths();
+    const bucketId = process.env.DEFAULT_OBJECT_STORAGE_BUCKET_ID;
+    const allPaths: string[] = [...searchPaths];
+
+    // If bucket root isn't already covered, add it so files uploaded via the
+    // Object Storage tool pane (which land at the bucket root) are found too.
+    if (bucketId) {
+      const rootPath = `/${bucketId}`;
+      if (!allPaths.some((p) => p === rootPath || p.startsWith(`${rootPath}/`))) {
+        allPaths.push(rootPath);
+      }
+    }
+
+    for (const searchPath of allPaths) {
       const fullPath = `${searchPath}/${filePath}`;
 
       const { bucketName, objectName } = parseObjectPath(fullPath);
