@@ -13,7 +13,7 @@ async function fetchSheets(tab: string = "replit-feed"): Promise<any[]> {
   const now = Date.now();
 
   if (tab === "replit-feed" && cache && now - cache.ts < CACHE_TTL) return cache.data;
-  if (tab === "Sample project" && sampleCache && now - sampleCache.ts < CACHE_TTL) return sampleCache.data;
+  if (tab === "Sample-project" && sampleCache && now - sampleCache.ts < CACHE_TTL) return sampleCache.data;
 
   const url = process.env["SHEETS_ENDPOINT"];
   if (!url) throw new Error("SHEETS_ENDPOINT environment variable is not set");
@@ -24,7 +24,7 @@ async function fetchSheets(tab: string = "replit-feed"): Promise<any[]> {
 
   if (tab === "replit-feed") {
     cache = { data: json.data, ts: now };
-  } else if (tab === "Sample project") {
+  } else if (tab === "Sample-project") {
     sampleCache = { data: json.data, ts: now };
   }
   return json.data;
@@ -63,7 +63,7 @@ router.get("/sheets", async (_req, res): Promise<void> => {
 // GET /api/sheets/sample — returns sample project tab (cached)
 router.get("/sheets/sample", async (_req, res): Promise<void> => {
   try {
-    const data = await fetchSheets("Sample project");
+    const data = await fetchSheets("Sample-project");
     res.json({ data });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -107,7 +107,7 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
     return;
   }
 
-  const tab = sample ? "Sample project" : "replit-feed";
+  const tab = sample ? "Sample-project" : "replit-feed";
   const sheets = await fetchSheets(tab);
   const row = sheets.find((r) => r.product_name === productName);
   if (!row) { res.status(404).json({ error: "Product not found in sheet" }); return; }
