@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,7 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2, ChevronUp, ChevronDown, Save, Check, Image } from "lucide-react";
+import { Plus, Trash2, ChevronUp, ChevronDown, Save, Check, Image, Upload, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface Question {
@@ -110,6 +110,75 @@ function CorrectAnswerSelector({
       <p className="text-xs text-muted-foreground pt-1">
         Check all correct answers, or leave blank to skip scoring.
       </p>
+    </div>
+  );
+}
+
+/* ─── Image upload field ────────────────────────────────────────────────── */
+function ImageUploadField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const { toast } = useToast();
+
+  async function handleFile(file: File) {
+    setUploading(true);
+    try {
+      const role = localStorage.getItem("zedengine_role") ?? "admin";
+      const fd = new FormData();
+      fd.append("file", file);
+      const r = await fetch("/api/storage/public-objects/upload", {
+        method: "POST",
+        headers: { "X-Role": role },
+        body: fd,
+      });
+      if (!r.ok) throw new Error(await r.text());
+      const data = await r.json();
+      onChange(data.name);
+      toast({ title: "Image uploaded", description: data.name });
+    } catch (e: any) {
+      toast({ title: "Upload failed", description: e.message, variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const previewUrl = value ? `/api/storage/public-objects/${value}` : null;
+
+  return (
+    <div className="flex gap-2 items-start">
+      <div className="flex-1 space-y-1.5">
+        <Input
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder="e.g. skill-1.png (or upload →)"
+        />
+        {previewUrl && (
+          <img
+            src={previewUrl}
+            alt="preview"
+            className="h-16 w-auto rounded-md object-cover border border-border"
+            onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+          />
+        )}
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => { const f = e.target.files?.[0]; if (f) handleFile(f); e.target.value = ""; }}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="shrink-0 gap-1.5"
+        onClick={() => fileRef.current?.click()}
+        disabled={uploading}
+      >
+        {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+        {uploading ? "Uploading…" : "Upload"}
+      </Button>
     </div>
   );
 }
@@ -224,16 +293,15 @@ function QuestionEditor({
               </Select>
             </div>
 
-            {/* Image path */}
+            {/* Image */}
             <div className="space-y-1.5">
               <Label className="text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-1.5">
                 <Image className="w-3 h-3" />
-                Image (bucket path)
+                Question image
               </Label>
-              <Input
+              <ImageUploadField
                 value={question.image}
-                onChange={(e) => onUpdate({ ...question, image: e.target.value })}
-                placeholder="e.g. skill-1"
+                onChange={(v) => onUpdate({ ...question, image: v })}
               />
             </div>
           </div>
