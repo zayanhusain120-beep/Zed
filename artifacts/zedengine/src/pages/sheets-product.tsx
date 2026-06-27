@@ -12,6 +12,7 @@ import { ImageViewer } from "@/components/image-viewer";
 import { useListProjects, getListProjectsQueryKey } from "@workspace/api-client-react";
 import {
   useSheetProduct,
+  useSampleSheetProduct,
   useClaimSheetProduct,
   getHeroImage,
   getSections,
@@ -19,6 +20,16 @@ import {
   type SheetSection,
   type SheetProduct,
 } from "@/lib/use-sheet-products";
+
+function isSampleMode(): boolean {
+  try {
+    const raw = localStorage.getItem("zedengine_profile");
+    if (!raw) return false;
+    return !!(JSON.parse(raw)?.sampleMode);
+  } catch {
+    return false;
+  }
+}
 
 /* ── helpers ─────────────────────────────────────────────────────────────── */
 
@@ -184,7 +195,10 @@ export function SheetsProductPage() {
   const decoded = decodeURIComponent(key ?? "");
   const productName = decoded.split("||")[0];
 
-  const { data: product, isLoading, isError } = useSheetProduct(productName);
+  const sample = isSampleMode();
+  const regularResult = useSheetProduct(sample ? "" : productName);
+  const sampleResult = useSampleSheetProduct(sample ? productName : "");
+  const { data: product, isLoading, isError } = sample ? sampleResult : regularResult;
   const { data: myProjects } = useListProjects(
     {},
     { query: { queryKey: getListProjectsQueryKey() } }
@@ -250,7 +264,7 @@ export function SheetsProductPage() {
 
     await new Promise<void>((resolve, reject) => {
       claimMutation.mutate(
-        { productName: product.product_name },
+        { productName: product.product_name, sample },
         {
           onSuccess: (data) => {
             toast({ title: "Project claimed! You have 48 hours to submit." });

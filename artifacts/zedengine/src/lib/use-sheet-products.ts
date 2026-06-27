@@ -75,6 +75,7 @@ function getHeaders(): HeadersInit {
 }
 
 export const SHEET_PRODUCTS_KEY = ["sheet-products"];
+export const SAMPLE_SHEET_PRODUCTS_KEY = ["sheet-products-sample"];
 
 export function useSheetProducts() {
   return useQuery({
@@ -89,8 +90,27 @@ export function useSheetProducts() {
   });
 }
 
+export function useSampleSheetProducts() {
+  return useQuery({
+    queryKey: SAMPLE_SHEET_PRODUCTS_KEY,
+    queryFn: async (): Promise<SheetProduct[]> => {
+      const res = await fetch("/api/sheets/sample", { headers: getHeaders() });
+      if (!res.ok) throw new Error("Failed to load sample sheet data");
+      const json = await res.json();
+      return json.data as SheetProduct[];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 export function useSheetProduct(productName: string) {
   const { data: products, ...rest } = useSheetProducts();
+  const product = products?.find((p) => p.product_name === productName) ?? null;
+  return { data: product, ...rest };
+}
+
+export function useSampleSheetProduct(productName: string) {
+  const { data: products, ...rest } = useSampleSheetProducts();
   const product = products?.find((p) => p.product_name === productName) ?? null;
   return { data: product, ...rest };
 }
@@ -101,14 +121,16 @@ export function useClaimSheetProduct() {
     mutationFn: async ({
       productName,
       variantName,
+      sample,
     }: {
       productName: string;
       variantName?: string;
+      sample?: boolean;
     }): Promise<{ project: { id: number } }> => {
       const res = await fetch("/api/sheets/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json", ...getHeaders() },
-        body: JSON.stringify({ productName, variantName }),
+        body: JSON.stringify({ productName, variantName, sample: !!sample }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
@@ -118,6 +140,7 @@ export function useClaimSheetProduct() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: SHEET_PRODUCTS_KEY });
+      queryClient.invalidateQueries({ queryKey: SAMPLE_SHEET_PRODUCTS_KEY });
     },
   });
 }
