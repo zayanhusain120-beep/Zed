@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WorkerPaymentMethod } from './workerPaymentMethod';
+import type { WorkerScreeningAnswers } from './workerScreeningAnswers';
 import type { WorkerSource } from './workerSource';
 
 export interface Worker {
@@ -18,5 +19,6 @@ export interface Worker {
   /** @nullable */
   accessCode?: string | null;
   suspended: boolean;
+  screeningAnswers?: WorkerScreeningAnswers;
   createdAt: string;
 }

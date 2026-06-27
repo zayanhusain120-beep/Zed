@@ -91,7 +91,7 @@ router.post("/workers", async (req: any, res): Promise<void> => {
   const parsed = RegisterWorkerBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
 
-  const { id, name, email, paymentMethod, paymentHandle, source } = parsed.data;
+  const { id, name, email, paymentMethod, paymentHandle, source, screeningAnswers } = parsed.data as any;
 
   // If worker ID already exists, return their profile (idempotent)
   const [existing] = await db.select().from(workersTable).where(eq(workersTable.id, id));
@@ -104,7 +104,7 @@ router.post("/workers", async (req: any, res): Promise<void> => {
 
   const [worker] = await db
     .insert(workersTable)
-    .values({ id, name, email, paymentMethod, paymentHandle, source, accessCode })
+    .values({ id, name, email, paymentMethod, paymentHandle, source, accessCode, screeningAnswers: screeningAnswers ?? null })
     .returning();
 
   res.json(RegisterWorkerResponse.parse(serializeWorker(worker)));

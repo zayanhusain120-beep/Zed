@@ -27,6 +27,7 @@ export const VerifyCodeResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 }).optional()
 })
@@ -44,6 +45,7 @@ export const ListWorkersResponseItem = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
 export const ListWorkersResponse = zod.array(ListWorkersResponseItem)
@@ -58,7 +60,8 @@ export const RegisterWorkerBody = zod.object({
   "email": zod.string(),
   "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
   "paymentHandle": zod.string(),
-  "source": zod.enum(['indeed', 'upwork', 'other'])
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish()
 })
 
 export const RegisterWorkerResponse = zod.object({
@@ -70,8 +73,29 @@ export const RegisterWorkerResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
+
+
+/**
+ * @summary Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+ */
+export const GetPublicObjectParams = zod.object({
+  "filePath": zod.coerce.string()
+})
+
+export const GetPublicObjectResponse = zod.unknown()
+
+
+/**
+ * @summary Serve an object entity from PRIVATE_OBJECT_DIR
+ */
+export const GetStorageObjectParams = zod.object({
+  "objectPath": zod.coerce.string()
+})
+
+export const GetStorageObjectResponse = zod.unknown()
 
 
 /**
@@ -94,6 +118,7 @@ export const UpdateWorkerSuspendResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
 

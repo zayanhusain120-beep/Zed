@@ -255,6 +255,8 @@ export const WorkerSource = {
   other: 'other',
 } as const;
 
+export type WorkerScreeningAnswers = { [key: string]: unknown } | null;
+
 export interface Worker {
   id: string;
   name: string;
@@ -265,6 +267,7 @@ export interface Worker {
   /** @nullable */
   accessCode?: string | null;
   suspended: boolean;
+  screeningAnswers?: WorkerScreeningAnswers;
   createdAt: string;
 }
 
@@ -286,6 +289,8 @@ export const WorkerInputSource = {
   other: 'other',
 } as const;
 
+export type WorkerInputScreeningAnswers = { [key: string]: unknown } | null;
+
 export interface WorkerInput {
   id: string;
   name: string;
@@ -293,6 +298,7 @@ export interface WorkerInput {
   paymentMethod: WorkerInputPaymentMethod;
   paymentHandle: string;
   source: WorkerInputSource;
+  screeningAnswers?: WorkerInputScreeningAnswers;
 }
 
 export interface WorkerSuspendInput {

@@ -24,6 +24,8 @@ tags:
     description: User operations
   - name: workers
     description: Worker profile operations
+  - name: storage
+    description: Object storage upload and serving endpoints
 
 paths:
   /verify-code:
@@ -78,6 +80,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Worker"
+
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [storage]
+      operationId: getPublicObject
+      summary: Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [storage]
+      operationId: getStorageObject
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed
 
   /workers/{id}/suspend:
     patch:
@@ -813,6 +845,10 @@ components:
           type: ["string", "null"]
         suspended:
           type: boolean
+        screeningAnswers:
+          type: object
+          nullable: true
+          additionalProperties: true
         createdAt:
           type: string
 
@@ -834,6 +870,10 @@ components:
         source:
           type: string
           enum: [indeed, upwork, other]
+        screeningAnswers:
+          type: object
+          nullable: true
+          additionalProperties: true
 
     WorkerSuspendInput:
       type: object

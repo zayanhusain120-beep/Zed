@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WorkerInputPaymentMethod } from './workerInputPaymentMethod';
+import type { WorkerInputScreeningAnswers } from './workerInputScreeningAnswers';
 import type { WorkerInputSource } from './workerInputSource';
 
 export interface WorkerInput {
@@ -15,4 +16,5 @@ export interface WorkerInput {
   paymentMethod: WorkerInputPaymentMethod;
   paymentHandle: string;
   source: WorkerInputSource;
+  screeningAnswers?: WorkerInputScreeningAnswers;
 }
