@@ -8,6 +8,7 @@ import submissionsRouter from "./submissions";
 import workersRouter from "./workers";
 import sheetsRouter from "./sheets";
 import storageRouter from "./storage";
+import screeningRouter from "./screening";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(submissionsRouter);
 router.use(workersRouter);
 router.use(sheetsRouter);
 router.use(storageRouter);
+router.use(screeningRouter);
 
 export default router;

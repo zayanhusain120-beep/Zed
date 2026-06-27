@@ -23,6 +23,7 @@ import type {
   AccessCodeInput,
   AccessCodeResult,
   DashboardStats,
+  GetSampleSheets200,
   HealthStatus,
   ListProjectsParams,
   Message,
@@ -34,11 +35,14 @@ import type {
   RevisionRequestInput,
   RevisionRequestUpdate,
   RoleUpdate,
+  ScreeningConfig,
+  ScreeningConfigInput,
   SubmissionInput,
   SubmissionWithRevisions,
   User,
   Worker,
   WorkerInput,
+  WorkerRegistrationResult,
   WorkerSuspendInput
 } from './api.schemas';
 
@@ -225,11 +229,11 @@ export const getRegisterWorkerUrl = () => {
 }
 
 /**
- * @summary Register a new worker profile
+ * @summary Register a new worker profile (evaluates screening answers)
  */
-export const registerWorker = async (workerInput: WorkerInput, options?: RequestInit): Promise<Worker> => {
+export const registerWorker = async (workerInput: WorkerInput, options?: RequestInit): Promise<WorkerRegistrationResult> => {
 
-  return customFetch<Worker>(getRegisterWorkerUrl(),
+  return customFetch<WorkerRegistrationResult>(getRegisterWorkerUrl(),
   {
     ...options,
     method: 'POST',
@@ -273,7 +277,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RegisterWorkerMutationError = ErrorType<unknown>
 
     /**
- * @summary Register a new worker profile
+ * @summary Register a new worker profile (evaluates screening answers)
  */
 export const useRegisterWorker = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof registerWorker>>, TError,{data: BodyType<WorkerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -285,6 +289,300 @@ export const useRegisterWorker = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getRegisterWorkerMutationOptions(options));
     }
+
+export const getGraduateWorkerUrl = (id: string,) => {
+
+
+
+
+  return `/api/workers/${id}/graduate`
+}
+
+/**
+ * @summary Exit sample mode and enter the full worker dashboard
+ */
+export const graduateWorker = async (id: string, options?: RequestInit): Promise<Worker> => {
+
+  return customFetch<Worker>(getGraduateWorkerUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getGraduateWorkerMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof graduateWorker>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof graduateWorker>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['graduateWorker'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof graduateWorker>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  graduateWorker(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GraduateWorkerMutationResult = NonNullable<Awaited<ReturnType<typeof graduateWorker>>>
+
+    export type GraduateWorkerMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Exit sample mode and enter the full worker dashboard
+ */
+export const useGraduateWorker = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof graduateWorker>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof graduateWorker>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getGraduateWorkerMutationOptions(options));
+    }
+
+export const getGetScreeningConfigUrl = () => {
+
+
+
+
+  return `/api/screening`
+}
+
+/**
+ * @summary Get screening questions and pass threshold
+ */
+export const getScreeningConfig = async ( options?: RequestInit): Promise<ScreeningConfig> => {
+
+  return customFetch<ScreeningConfig>(getGetScreeningConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetScreeningConfigQueryKey = () => {
+    return [
+    `/api/screening`
+    ] as const;
+    }
+
+
+export const getGetScreeningConfigQueryOptions = <TData = Awaited<ReturnType<typeof getScreeningConfig>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScreeningConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetScreeningConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getScreeningConfig>>> = ({ signal }) => getScreeningConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getScreeningConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetScreeningConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getScreeningConfig>>>
+export type GetScreeningConfigQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get screening questions and pass threshold
+ */
+
+export function useGetScreeningConfig<TData = Awaited<ReturnType<typeof getScreeningConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getScreeningConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetScreeningConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateScreeningConfigUrl = () => {
+
+
+
+
+  return `/api/screening`
+}
+
+/**
+ * @summary Replace all screening questions and pass threshold (admin only)
+ */
+export const updateScreeningConfig = async (screeningConfigInput: ScreeningConfigInput, options?: RequestInit): Promise<ScreeningConfig> => {
+
+  return customFetch<ScreeningConfig>(getUpdateScreeningConfigUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(screeningConfigInput)
+  }
+);}
+
+
+
+
+export const getUpdateScreeningConfigMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateScreeningConfig>>, TError,{data: BodyType<ScreeningConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateScreeningConfig>>, TError,{data: BodyType<ScreeningConfigInput>}, TContext> => {
+
+const mutationKey = ['updateScreeningConfig'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateScreeningConfig>>, {data: BodyType<ScreeningConfigInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateScreeningConfig(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateScreeningConfigMutationResult = NonNullable<Awaited<ReturnType<typeof updateScreeningConfig>>>
+    export type UpdateScreeningConfigMutationBody = BodyType<ScreeningConfigInput>
+    export type UpdateScreeningConfigMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Replace all screening questions and pass threshold (admin only)
+ */
+export const useUpdateScreeningConfig = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateScreeningConfig>>, TError,{data: BodyType<ScreeningConfigInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateScreeningConfig>>,
+        TError,
+        {data: BodyType<ScreeningConfigInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateScreeningConfigMutationOptions(options));
+    }
+
+export const getGetSampleSheetsUrl = () => {
+
+
+
+
+  return `/api/sheets/sample`
+}
+
+/**
+ * @summary Get sample project sheet (Sample project tab)
+ */
+export const getSampleSheets = async ( options?: RequestInit): Promise<GetSampleSheets200> => {
+
+  return customFetch<GetSampleSheets200>(getGetSampleSheetsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSampleSheetsQueryKey = () => {
+    return [
+    `/api/sheets/sample`
+    ] as const;
+    }
+
+
+export const getGetSampleSheetsQueryOptions = <TData = Awaited<ReturnType<typeof getSampleSheets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSampleSheets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSampleSheetsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSampleSheets>>> = ({ signal }) => getSampleSheets({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSampleSheets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSampleSheetsQueryResult = NonNullable<Awaited<ReturnType<typeof getSampleSheets>>>
+export type GetSampleSheetsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get sample project sheet (Sample project tab)
+ */
+
+export function useGetSampleSheets<TData = Awaited<ReturnType<typeof getSampleSheets>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSampleSheets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSampleSheetsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetPublicObjectUrl = (filePath: string,) => {
 

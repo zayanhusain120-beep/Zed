@@ -19,6 +19,9 @@ export interface Worker {
   /** @nullable */
   accessCode?: string | null;
   suspended: boolean;
+  sampleMode: boolean;
+  /** @nullable */
+  screeningScore?: number | null;
   screeningAnswers?: WorkerScreeningAnswers;
   createdAt: string;
 }

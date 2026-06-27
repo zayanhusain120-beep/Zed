@@ -49,11 +49,12 @@ export function SignupPage() {
   const register = useRegisterWorker({
     mutation: {
       onSuccess(data) {
-        const code = data.accessCode ?? "";
+        if (!data.admitted || !data.worker) return;
+        const code = data.worker.accessCode ?? "";
         setGeneratedCode(code);
         localStorage.setItem("zedengine_role", "worker");
-        localStorage.setItem("zedengine_worker_id", data.id);
-        localStorage.setItem("zedengine_profile", JSON.stringify(data));
+        localStorage.setItem("zedengine_worker_id", data.worker.id);
+        localStorage.setItem("zedengine_profile", JSON.stringify(data.worker));
         window.dispatchEvent(new Event("zedengine_role_change"));
       },
       onError(err: any) {

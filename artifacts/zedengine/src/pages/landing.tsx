@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useLocation } from "wouter";
+import { useState, useEffect } from "react";
+import { useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,14 +11,26 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useRegisterWorker, useVerifyCode } from "@workspace/api-client-react";
-import { X, Check, ChevronDown } from "lucide-react";
-
-const BG =
-  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80";
+import { X, Check, ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 
 type Panel = "signup" | "login" | null;
 type PaymentMethod = "paypal" | "wise" | "other";
 type Source = "indeed" | "upwork" | "other";
+
+interface ScreeningQuestion {
+  id: number;
+  order: number;
+  text: string;
+  type: string;
+  image: string | null;
+  options: string[];
+  correctAnswer: unknown;
+}
+
+interface ScreeningConfig {
+  questions: ScreeningQuestion[];
+  passThreshold: number;
+}
 
 const PAYMENT_HANDLE_LABELS: Record<PaymentMethod, string> = {
   paypal: "PayPal Email",
@@ -31,97 +43,13 @@ const PAYMENT_HANDLE_PLACEHOLDERS: Record<PaymentMethod, string> = {
   other: "Your payment identifier",
 };
 
-const glassInput =
-  "bg-white/5 border-white/10 text-white placeholder:text-white/25 focus-visible:ring-white/20 focus-visible:border-white/30";
-const glassSelect = "bg-white/5 border-white/10 text-white focus:ring-white/20";
+/* ── Shared glass class ──────────────────────────────────────────────────── */
+const GLASS = "bg-white/[0.07] backdrop-blur-2xl border border-white/10";
+const GLASS_INPUT = "bg-white/5 border-white/10 text-white placeholder:text-white/25 focus-visible:ring-white/20 focus-visible:border-white/30";
+const GLASS_SELECT = "bg-white/5 border-white/10 text-white";
 
-/* ── Screening question config ──────────────────────────────────────────── */
-type QuestionType = "single" | "multi";
-
-interface Question {
-  id: string;
-  text: string;
-  type: QuestionType;
-  image?: string; // public-objects path
-  options: string[];
-  partOf?: string; // links Part B to Part A answer
-}
-
-const SCREENING_QUESTIONS: Question[] = [
-  {
-    id: "software",
-    text: "What 3D modeling/CAD software do you use most?",
-    type: "multi",
-    options: [
-      "Fusion 360",
-      "SolidWorks",
-      "Blender",
-      "Autocad",
-      "Rhino",
-      "SketchUp",
-      "Maya / 3ds Max",
-      "Other",
-    ],
-  },
-  {
-    id: "fdm_experience",
-    text: "Have you designed models specifically for FDM 3D printing before?",
-    type: "single",
-    options: [
-      "Yes, many times",
-      "Yes, a few times",
-      "I have only made visual/digital 3D models",
-      "No",
-    ],
-  },
-  {
-    id: "building_time",
-    text: "Approximate the time it would take you to create a 3D model of this building from scratch. Assume you can utilize Google Earth to get a 360° reference.",
-    type: "single",
-    image: "skill-1",
-    options: ["1 - 2 hours", "2 - 4 hours", "4 - 6 hours", "6 - 8 hours"],
-  },
-  {
-    id: "moving_parts",
-    text: "How comfortable are you with 3D modeling moving parts and mechanisms?",
-    type: "single",
-    options: [
-      "Not confident",
-      "A little confident",
-      "Somewhat confident",
-      "Mostly confident",
-      "Very confident",
-    ],
-  },
-  {
-    id: "number_context",
-    text: 'What is the context of the number "203" in the image below?',
-    type: "single",
-    image: "skill-2",
-    options: [
-      "Number of pieces",
-      "Number of lines",
-      "Number of layers",
-      "Progress bar",
-    ],
-  },
-  {
-    id: "printer_trouble",
-    text: "Which object below would a 3D printer have the most trouble with? Assume each object is printed at 0% infill.",
-    type: "single",
-    image: "skill-3",
-    options: ["1", "2", "3", "4"],
-  },
-  {
-    id: "printer_trouble_reason",
-    text: "What is the reason for your answer in the previous question?",
-    type: "single",
-    options: ["Temperature", "Humidity", "Magnetism", "Gravity"],
-  },
-];
-
-/* ── Choice button ──────────────────────────────────────────────────────── */
-function ChoiceButton({
+/* ── Choice option button ────────────────────────────────────────────────── */
+function ChoiceBtn({
   label,
   selected,
   multi,
@@ -148,9 +76,7 @@ function ChoiceButton({
           className={[
             "shrink-0 flex items-center justify-center border transition-colors",
             multi ? "w-4 h-4 rounded" : "w-4 h-4 rounded-full",
-            selected
-              ? "border-white bg-white"
-              : "border-white/30",
+            selected ? "border-white bg-white" : "border-white/30",
           ].join(" ")}
         >
           {selected && <Check className="w-2.5 h-2.5 text-black" strokeWidth={3} />}
@@ -161,72 +87,8 @@ function ChoiceButton({
   );
 }
 
-/* ── Screening question component ───────────────────────────────────────── */
-function ScreeningQuestion({
-  question,
-  answers,
-  onToggle,
-  index,
-}: {
-  question: Question;
-  answers: Record<string, string[]>;
-  onToggle: (qId: string, option: string) => void;
-  index: number;
-}) {
-  const selected = answers[question.id] ?? [];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex gap-3">
-        <span className="shrink-0 w-6 h-6 rounded-full bg-white/10 border border-white/20 flex items-center justify-center text-[11px] font-semibold text-white/60 mt-0.5">
-          {index + 1}
-        </span>
-        <p className="text-sm text-white/90 leading-relaxed pt-0.5">
-          {question.text}
-          {question.type === "multi" && (
-            <span className="ml-2 text-[10px] text-white/30 font-medium uppercase tracking-wider">
-              (select all that apply)
-            </span>
-          )}
-        </p>
-      </div>
-
-      {question.image && (
-        <div className="ml-9">
-          <img
-            src={`/api/storage/public-objects/${question.image}`}
-            alt={`Reference for question ${index + 1}`}
-            className="max-h-64 w-full object-contain rounded-xl border border-white/10 bg-white/[0.03]"
-            onError={(e) => {
-              (e.target as HTMLImageElement).style.display = "none";
-            }}
-          />
-        </div>
-      )}
-
-      <div className="ml-9 space-y-2">
-        {question.options.map((option) => (
-          <ChoiceButton
-            key={option}
-            label={option}
-            selected={selected.includes(option)}
-            multi={question.type === "multi"}
-            onClick={() => onToggle(question.id, option)}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/* ── Login panel (small modal, unchanged) ───────────────────────────────── */
-function LoginPanel({
-  onClose,
-  onSwitchToSignup,
-}: {
-  onClose: () => void;
-  onSwitchToSignup: () => void;
-}) {
+/* ── Login panel ─────────────────────────────────────────────────────────── */
+function LoginPanel({ onClose, onSwitchToSignup }: { onClose: () => void; onSwitchToSignup: () => void }) {
   const [, navigate] = useLocation();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -241,8 +103,7 @@ function LoginPanel({
         } else {
           localStorage.setItem("zedengine_role", "worker");
           if (data.workerId) localStorage.setItem("zedengine_worker_id", data.workerId);
-          if (data.worker)
-            localStorage.setItem("zedengine_profile", JSON.stringify(data.worker));
+          if (data.worker) localStorage.setItem("zedengine_profile", JSON.stringify(data.worker));
         }
         window.dispatchEvent(new Event("zedengine_role_change"));
         navigate(data.role === "admin" ? "/admin" : "/dashboard");
@@ -264,13 +125,10 @@ function LoginPanel({
     <div className="fixed inset-0 z-30 flex items-center justify-center px-4">
       <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-2xl p-7 shadow-2xl"
+        className={`relative w-full max-w-sm rounded-2xl ${GLASS} p-7 shadow-2xl`}
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors"
-        >
+        <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
           <X className="w-4 h-4" />
         </button>
         <div className="mb-6 pr-6">
@@ -287,7 +145,7 @@ function LoginPanel({
               maxLength={6}
               inputMode="numeric"
               autoFocus
-              className={`${glassInput} text-center text-2xl tracking-[0.5em] font-mono`}
+              className={`${GLASS_INPUT} text-center text-2xl tracking-[0.5em] font-mono`}
               data-testid="input-passcode"
             />
           </div>
@@ -312,18 +170,26 @@ function LoginPanel({
   );
 }
 
-/* ── Signup panel (full-screen, two-step) ───────────────────────────────── */
-function SignupPanel({
-  onClose,
-  onSwitchToLogin,
-}: {
-  onClose: () => void;
-  onSwitchToLogin: () => void;
-}) {
+/* ── Signup panel (slide-based) ──────────────────────────────────────────── */
+function SignupPanel({ onClose, onSwitchToLogin }: { onClose: () => void; onSwitchToLogin: () => void }) {
   const [, navigate] = useLocation();
 
-  /* Step: "personal" | "screening" | "done" */
-  const [step, setStep] = useState<"personal" | "screening" | "done">("personal");
+  /* Screening config loaded from API */
+  const [config, setConfig] = useState<ScreeningConfig | null>(null);
+  const [configLoading, setConfigLoading] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/screening")
+      .then((r) => r.json())
+      .then((d: ScreeningConfig) => setConfig(d))
+      .catch(() => setConfig({ questions: [], passThreshold: 60 }))
+      .finally(() => setConfigLoading(false));
+  }, []);
+
+  /* Step 0 = personal info; 1..N = question slides; "done" = success */
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<1 | -1>(1);
+  const [visible, setVisible] = useState(true);
 
   /* Personal info */
   const [name, setName] = useState("");
@@ -332,36 +198,30 @@ function SignupPanel({
   const [paymentHandle, setPaymentHandle] = useState("");
   const [source, setSource] = useState<Source>("indeed");
 
-  /* Screening answers: qId → selected option(s) */
+  /* Screening answers: String(question.id) → answer(s) */
   const [answers, setAnswers] = useState<Record<string, string[]>>({});
 
-  const [error, setError] = useState<string | null>(null);
+  const [personalError, setPersonalError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [generatedCode, setGeneratedCode] = useState<string | null>(null);
 
-  const register = useRegisterWorker({
-    mutation: {
-      onSuccess(data) {
-        setGeneratedCode(data.accessCode ?? "");
-        localStorage.setItem("zedengine_role", "worker");
-        localStorage.setItem("zedengine_worker_id", data.id);
-        localStorage.setItem("zedengine_profile", JSON.stringify(data));
-        window.dispatchEvent(new Event("zedengine_role_change"));
-        setStep("done");
-      },
-      onError(err: any) {
-        setError(err?.response?.data?.error ?? err?.message ?? "Registration failed.");
-      },
-    },
-  });
+  const questions = config?.questions ?? [];
+  const totalSlides = 1 + questions.length; // personal + N question slides
+  const progress = totalSlides > 1 ? step / (totalSlides - 1) : 0;
 
-  function toggleAnswer(qId: string, option: string) {
-    const q = SCREENING_QUESTIONS.find((q) => q.id === qId);
-    if (!q) return;
+  function goTo(next: number) {
+    setDirection(next > step ? 1 : -1);
+    setVisible(false);
+    setTimeout(() => {
+      setStep(next);
+      setVisible(true);
+    }, 150);
+  }
+
+  function toggleAnswer(qId: string, option: string, type: string) {
     setAnswers((prev) => {
       const current = prev[qId] ?? [];
-      if (q.type === "single") {
-        return { ...prev, [qId]: [option] };
-      }
+      if (type === "single") return { ...prev, [qId]: [option] };
       return {
         ...prev,
         [qId]: current.includes(option)
@@ -371,28 +231,46 @@ function SignupPanel({
     });
   }
 
-  function handlePersonalContinue(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
+  function validatePersonal(): boolean {
     if (!name.trim() || !email.trim() || !paymentHandle.trim()) {
-      setError("Please fill in all fields.");
-      return;
+      setPersonalError("Please fill in all fields.");
+      return false;
     }
-    setStep("screening");
+    setPersonalError(null);
+    return true;
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    const unanswered = SCREENING_QUESTIONS.filter((q) => !(answers[q.id]?.length));
+  const register = useRegisterWorker({
+    mutation: {
+      onSuccess(data: any) {
+        if (!data.admitted) {
+          // Rejected — navigate to rejection page
+          navigate("/rejected");
+          return;
+        }
+        setGeneratedCode(data.worker?.accessCode ?? "");
+        localStorage.setItem("zedengine_role", "worker");
+        localStorage.setItem("zedengine_worker_id", data.worker?.id ?? "");
+        localStorage.setItem("zedengine_profile", JSON.stringify(data.worker));
+        window.dispatchEvent(new Event("zedengine_role_change"));
+      },
+      onError(err: any) {
+        setSubmitError(err?.response?.data?.error ?? err?.message ?? "Registration failed.");
+      },
+    },
+  });
+
+  function handleSubmit() {
+    setSubmitError(null);
+    const unanswered = questions.filter((q) => !(answers[String(q.id)]?.length));
     if (unanswered.length > 0) {
-      setError("Please answer all screening questions.");
+      setSubmitError("Please answer all questions.");
       return;
     }
     const screeningAnswers: Record<string, string | string[]> = {};
-    for (const q of SCREENING_QUESTIONS) {
-      const ans = answers[q.id];
-      screeningAnswers[q.id] = q.type === "multi" ? ans : ans[0];
+    for (const q of questions) {
+      const ans = answers[String(q.id)];
+      screeningAnswers[String(q.id)] = q.type === "multi" ? ans : ans[0];
     }
     register.mutate({
       data: {
@@ -407,22 +285,25 @@ function SignupPanel({
     });
   }
 
-  /* ─ Done state ─ */
-  if (step === "done" && generatedCode) {
+  /* ── Success state ── */
+  if (generatedCode !== null) {
     return (
       <div className="fixed inset-0 z-30 flex items-center justify-center px-4">
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
         <div
-          className="relative w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.07] backdrop-blur-2xl p-8 shadow-2xl text-center space-y-6"
+          className={`relative w-full max-w-sm rounded-2xl ${GLASS} p-8 shadow-2xl text-center space-y-6`}
           onClick={(e) => e.stopPropagation()}
         >
           <button onClick={onClose} className="absolute top-4 right-4 p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
             <X className="w-4 h-4" />
           </button>
-          <div className="space-y-1.5">
-            <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40">You're in</p>
+          <div>
+            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center mx-auto mb-4">
+              <Check className="w-6 h-6 text-emerald-400" />
+            </div>
+            <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40 mb-1">You're in</p>
             <h2 className="text-xl font-semibold text-white">Save your access code</h2>
-            <p className="text-sm text-white/40">You'll need this to log in. Copy it somewhere safe.</p>
+            <p className="text-sm text-white/40 mt-1">Copy this somewhere safe — you'll need it to log in.</p>
           </div>
           <div className="rounded-xl border border-white/10 bg-white/5 p-6">
             <p className="text-4xl font-mono font-bold tracking-[0.3em] text-white select-all" data-testid="access-code-display">
@@ -441,70 +322,82 @@ function SignupPanel({
     );
   }
 
-  /* ─ Main full-screen panel ─ */
+  /* ── Loading config ── */
+  if (configLoading) {
+    return (
+      <div className="fixed inset-0 z-30 flex items-center justify-center px-4">
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
+        <div className={`relative w-full max-w-sm rounded-2xl ${GLASS} p-10 shadow-2xl flex flex-col items-center gap-4`} onClick={(e) => e.stopPropagation()}>
+          <Loader2 className="w-7 h-7 text-white/40 animate-spin" />
+          <p className="text-sm text-white/40">Loading application…</p>
+        </div>
+      </div>
+    );
+  }
+
+  const currentQuestion = step >= 1 ? questions[step - 1] : null;
+  const isLastSlide = step === totalSlides - 1;
+  const currentAnswers = currentQuestion ? (answers[String(currentQuestion.id)] ?? []) : [];
+  const questionAnswered = !currentQuestion || currentAnswers.length > 0;
+
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center p-4 sm:p-6">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-30 flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div
-        className="relative w-full max-w-2xl max-h-[92vh] flex flex-col rounded-2xl border border-white/10 bg-[#0a0a0f]/95 backdrop-blur-2xl shadow-2xl overflow-hidden"
+        className={`relative w-full max-w-xl rounded-2xl ${GLASS} shadow-2xl overflow-hidden flex flex-col`}
+        style={{ maxHeight: "90vh" }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-7 py-5 border-b border-white/8 shrink-0">
-          <div>
-            <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40 mb-0.5">Apply now</p>
-            <h2 className="text-xl font-semibold text-white">Create your account</h2>
+        {/* Header: progress + close */}
+        <div className="px-7 pt-6 pb-4 shrink-0">
+          <div className="flex items-center justify-between mb-3">
+            <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/30">
+              Step {step + 1} of {totalSlides}
+            </p>
+            <button onClick={onClose} className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg text-white/30 hover:text-white hover:bg-white/10 transition-colors">
-            <X className="w-4 h-4" />
-          </button>
+          {/* Progress bar */}
+          <div className="h-0.5 w-full bg-white/10 rounded-full overflow-hidden">
+            <div
+              className="h-full bg-white/50 rounded-full transition-all duration-300"
+              style={{ width: `${Math.max(5, progress * 100)}%` }}
+            />
+          </div>
         </div>
 
-        {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto">
-          <div className="px-7 py-6 space-y-8">
-
-            {/* ── Section 1: Personal Info ── */}
-            <div className="space-y-5">
-              <div className="flex items-center gap-3">
-                <div className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold shrink-0 ${step !== "personal" ? "bg-emerald-500 text-white" : "bg-white text-black"}`}>
-                  {step !== "personal" ? <Check className="w-3.5 h-3.5" /> : "1"}
-                </div>
-                <p className="text-sm font-semibold text-white">Personal information</p>
+        {/* Slide content */}
+        <div
+          className="flex-1 overflow-y-auto px-7 pb-4"
+          style={{
+            opacity: visible ? 1 : 0,
+            transform: visible ? "translateY(0)" : `translateY(${direction * 12}px)`,
+            transition: "opacity 150ms ease, transform 150ms ease",
+          }}
+        >
+          {step === 0 ? (
+            /* Personal info slide */
+            <div className="space-y-5 py-2">
+              <div>
+                <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40 mb-1">Apply now</p>
+                <h2 className="text-xl font-semibold text-white">Personal information</h2>
+                <p className="text-sm text-white/40 mt-1">Let's start with the basics.</p>
               </div>
 
-              <div className="pl-9 space-y-4">
+              <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">Full Name</Label>
-                  <Input
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="Jane Smith"
-                    className={glassInput}
-                    disabled={step === "screening"}
-                    data-testid="input-name"
-                  />
+                  <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Jane Smith" className={GLASS_INPUT} data-testid="input-name" />
                 </div>
-
                 <div className="space-y-1.5">
                   <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">Email</Label>
-                  <Input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="jane@example.com"
-                    className={glassInput}
-                    disabled={step === "screening"}
-                    data-testid="input-email"
-                  />
+                  <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="jane@example.com" className={GLASS_INPUT} data-testid="input-email" />
                 </div>
-
                 <div className="space-y-1.5">
                   <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">How did you hear about us?</Label>
-                  <Select value={source} onValueChange={(v) => setSource(v as Source)} disabled={step === "screening"}>
-                    <SelectTrigger className={glassSelect} data-testid="select-source">
-                      <SelectValue />
-                    </SelectTrigger>
+                  <Select value={source} onValueChange={(v) => setSource(v as Source)}>
+                    <SelectTrigger className={GLASS_SELECT} data-testid="select-source"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="indeed">Indeed</SelectItem>
                       <SelectItem value="upwork">Upwork</SelectItem>
@@ -512,18 +405,11 @@ function SignupPanel({
                     </SelectContent>
                   </Select>
                 </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
                     <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">Payment Method</Label>
-                    <Select
-                      value={paymentMethod}
-                      onValueChange={(v) => { setPaymentMethod(v as PaymentMethod); setPaymentHandle(""); }}
-                      disabled={step === "screening"}
-                    >
-                      <SelectTrigger className={glassSelect} data-testid="select-payment-method">
-                        <SelectValue />
-                      </SelectTrigger>
+                    <Select value={paymentMethod} onValueChange={(v) => { setPaymentMethod(v as PaymentMethod); setPaymentHandle(""); }}>
+                      <SelectTrigger className={GLASS_SELECT} data-testid="select-payment-method"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="paypal">PayPal</SelectItem>
                         <SelectItem value="wise">Wise</SelectItem>
@@ -531,95 +417,116 @@ function SignupPanel({
                       </SelectContent>
                     </Select>
                   </div>
-
                   <div className="space-y-1.5">
-                    <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">
-                      {PAYMENT_HANDLE_LABELS[paymentMethod]}
-                    </Label>
-                    <Input
-                      value={paymentHandle}
-                      onChange={(e) => setPaymentHandle(e.target.value)}
-                      placeholder={PAYMENT_HANDLE_PLACEHOLDERS[paymentMethod]}
-                      className={glassInput}
-                      disabled={step === "screening"}
-                      data-testid="input-payment-handle"
-                    />
+                    <Label className="text-white/60 text-xs uppercase tracking-wider font-medium">{PAYMENT_HANDLE_LABELS[paymentMethod]}</Label>
+                    <Input value={paymentHandle} onChange={(e) => setPaymentHandle(e.target.value)} placeholder={PAYMENT_HANDLE_PLACEHOLDERS[paymentMethod]} className={GLASS_INPUT} data-testid="input-payment-handle" />
                   </div>
                 </div>
-
-                {step === "personal" && (
-                  <>
-                    {error && <p className="text-sm text-red-400" data-testid="signup-error">{error}</p>}
-                    <Button
-                      type="button"
-                      onClick={handlePersonalContinue}
-                      className="w-full bg-white text-black hover:bg-white/90 font-semibold rounded-full h-11"
-                      data-testid="button-continue"
-                    >
-                      Continue
-                      <ChevronDown className="w-4 h-4 ml-1" />
-                    </Button>
-                  </>
-                )}
               </div>
+
+              {personalError && <p className="text-sm text-red-400">{personalError}</p>}
             </div>
-
-            {/* ── Section 2: Screening questions ── */}
-            {step === "screening" && (
-              <div className="space-y-5">
-                <div className="h-px bg-white/8" />
-                <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-full bg-white text-black flex items-center justify-center text-[11px] font-semibold shrink-0">
-                    2
-                  </div>
-                  <p className="text-sm font-semibold text-white">Screening questions</p>
-                </div>
-
-                <form onSubmit={handleSubmit}>
-                  <div className="pl-9 space-y-8">
-                    {SCREENING_QUESTIONS.map((q, i) => (
-                      <ScreeningQuestion
-                        key={q.id}
-                        question={q}
-                        answers={answers}
-                        onToggle={toggleAnswer}
-                        index={i}
-                      />
-                    ))}
-
-                    {error && <p className="text-sm text-red-400">{error}</p>}
-
-                    <Button
-                      type="submit"
-                      className="w-full bg-white text-black hover:bg-white/90 font-semibold rounded-full h-11"
-                      disabled={register.isPending}
-                      data-testid="button-submit"
-                    >
-                      {register.isPending ? "Creating account…" : "Submit Application"}
-                    </Button>
-                  </div>
-                </form>
+          ) : currentQuestion ? (
+            /* Question slide */
+            <div className="space-y-5 py-2">
+              <div>
+                <p className="text-[11px] font-mono tracking-[0.3em] uppercase text-white/40 mb-1">
+                  Question {step} of {questions.length}
+                  {currentQuestion.type === "multi" && <span className="ml-2">· select all that apply</span>}
+                </p>
+                <h2 className="text-lg font-semibold text-white leading-snug">{currentQuestion.text}</h2>
               </div>
-            )}
 
-          </div>
+              {currentQuestion.image && (
+                <img
+                  src={`/api/storage/public-objects/${currentQuestion.image}`}
+                  alt={`Reference for question ${step}`}
+                  className="w-full max-h-56 object-contain rounded-xl border border-white/10 bg-white/[0.03]"
+                  onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+                />
+              )}
+
+              <div className="space-y-2">
+                {currentQuestion.options.map((option) => (
+                  <ChoiceBtn
+                    key={option}
+                    label={option}
+                    selected={currentAnswers.includes(option)}
+                    multi={currentQuestion.type === "multi"}
+                    onClick={() => toggleAnswer(String(currentQuestion.id), option, currentQuestion.type)}
+                  />
+                ))}
+              </div>
+
+              {submitError && isLastSlide && (
+                <p className="text-sm text-red-400">{submitError}</p>
+              )}
+            </div>
+          ) : null}
         </div>
 
-        {/* Footer */}
-        <div className="px-7 py-4 border-t border-white/8 shrink-0 text-center">
-          <p className="text-xs text-white/30">
-            Already have an account?{" "}
-            <button onClick={onSwitchToLogin} className="text-white/60 hover:text-white underline underline-offset-2">
-              Log in with your code
-            </button>
-          </p>
+        {/* Footer: nav buttons */}
+        <div className="px-7 py-5 border-t border-white/8 shrink-0 flex items-center justify-between gap-3">
+          <div>
+            {step > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => goTo(step - 1)}
+                className="text-white/40 hover:text-white hover:bg-white/10 gap-1.5"
+              >
+                <ArrowLeft className="w-4 h-4" />
+                Back
+              </Button>
+            ) : (
+              <p className="text-xs text-white/25">
+                Already a member?{" "}
+                <button onClick={onSwitchToLogin} className="text-white/50 hover:text-white underline underline-offset-2">
+                  Log in
+                </button>
+              </p>
+            )}
+          </div>
+
+          {isLastSlide ? (
+            <Button
+              className="bg-white text-black hover:bg-white/90 font-semibold rounded-full px-6 h-10"
+              onClick={handleSubmit}
+              disabled={!questionAnswered || register.isPending}
+              data-testid="button-submit"
+            >
+              {register.isPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Submitting…
+                </>
+              ) : (
+                "Submit Application"
+              )}
+            </Button>
+          ) : (
+            <Button
+              className="bg-white text-black hover:bg-white/90 font-semibold rounded-full px-6 h-10 gap-1.5"
+              onClick={() => {
+                if (step === 0 && !validatePersonal()) return;
+                goTo(step + 1);
+              }}
+              disabled={step > 0 && !questionAnswered}
+              data-testid="button-continue"
+            >
+              {step === 0 ? "Continue" : "Next"}
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          )}
         </div>
       </div>
     </div>
   );
 }
 
-/* ── Landing Page ───────────────────────────────────────────────────────── */
+/* ── Landing Page ────────────────────────────────────────────────────────── */
+const BG = "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=80";
+
 export function LandingPage() {
   const [panel, setPanel] = useState<Panel>(null);
 
@@ -633,9 +540,7 @@ export function LandingPage() {
 
       {/* Header */}
       <header className="relative z-10 px-8 py-6 flex items-center justify-between">
-        <span className="font-mono text-sm font-semibold tracking-[0.2em] uppercase text-white/70">
-          ZedEngine
-        </span>
+        <span className="font-mono text-sm font-semibold tracking-[0.2em] uppercase text-white/70">ZedEngine</span>
         <Button
           variant="ghost"
           size="sm"
@@ -658,8 +563,7 @@ export function LandingPage() {
           <span className="text-white/50">Get paid.</span>
         </h1>
         <p className="text-sm md:text-base text-white/40 max-w-md leading-relaxed mb-10">
-          Claim fixed-price 3D modeling projects, create clean production-ready
-          files, and get paid per completed contract.
+          Claim fixed-price 3D modeling projects, create clean production-ready files, and get paid per completed contract.
         </p>
         <Button
           onClick={() => setPanel("signup")}
@@ -677,12 +581,8 @@ export function LandingPage() {
       </footer>
 
       {/* Panels */}
-      {panel === "login" && (
-        <LoginPanel onClose={() => setPanel(null)} onSwitchToSignup={() => setPanel("signup")} />
-      )}
-      {panel === "signup" && (
-        <SignupPanel onClose={() => setPanel(null)} onSwitchToLogin={() => setPanel("login")} />
-      )}
+      {panel === "login" && <LoginPanel onClose={() => setPanel(null)} onSwitchToSignup={() => setPanel("signup")} />}
+      {panel === "signup" && <SignupPanel onClose={() => setPanel(null)} onSwitchToLogin={() => setPanel("login")} />}
     </div>
   );
 }

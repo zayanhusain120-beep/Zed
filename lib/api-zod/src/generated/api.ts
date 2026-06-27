@@ -27,6 +27,8 @@ export const VerifyCodeResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "sampleMode": zod.boolean(),
+  "screeningScore": zod.number().nullish(),
   "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 }).optional()
@@ -45,6 +47,8 @@ export const ListWorkersResponseItem = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "sampleMode": zod.boolean(),
+  "screeningScore": zod.number().nullish(),
   "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })
@@ -52,7 +56,7 @@ export const ListWorkersResponse = zod.array(ListWorkersResponseItem)
 
 
 /**
- * @summary Register a new worker profile
+ * @summary Register a new worker profile (evaluates screening answers)
  */
 export const RegisterWorkerBody = zod.object({
   "id": zod.string(),
@@ -65,6 +69,8 @@ export const RegisterWorkerBody = zod.object({
 })
 
 export const RegisterWorkerResponse = zod.object({
+  "admitted": zod.boolean(),
+  "worker": zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "email": zod.string(),
@@ -73,8 +79,88 @@ export const RegisterWorkerResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "sampleMode": zod.boolean(),
+  "screeningScore": zod.number().nullish(),
   "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
+}).optional(),
+  "score": zod.number().nullish()
+})
+
+
+/**
+ * @summary Exit sample mode and enter the full worker dashboard
+ */
+export const GraduateWorkerParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GraduateWorkerResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "paymentMethod": zod.enum(['paypal', 'wise', 'other']),
+  "paymentHandle": zod.string(),
+  "source": zod.enum(['indeed', 'upwork', 'other']),
+  "accessCode": zod.string().nullish(),
+  "suspended": zod.boolean(),
+  "sampleMode": zod.boolean(),
+  "screeningScore": zod.number().nullish(),
+  "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Get screening questions and pass threshold
+ */
+export const GetScreeningConfigResponse = zod.object({
+  "questions": zod.array(zod.object({
+  "id": zod.number(),
+  "order": zod.number(),
+  "text": zod.string(),
+  "type": zod.enum(['single', 'multi']),
+  "image": zod.string().nullish(),
+  "options": zod.array(zod.string()),
+  "correctAnswer": zod.unknown().nullish()
+})),
+  "passThreshold": zod.number()
+})
+
+
+/**
+ * @summary Replace all screening questions and pass threshold (admin only)
+ */
+export const UpdateScreeningConfigBody = zod.object({
+  "questions": zod.array(zod.object({
+  "text": zod.string(),
+  "type": zod.enum(['single', 'multi']),
+  "image": zod.string().nullish(),
+  "options": zod.array(zod.string()),
+  "correctAnswer": zod.unknown().nullish()
+})),
+  "passThreshold": zod.number()
+})
+
+export const UpdateScreeningConfigResponse = zod.object({
+  "questions": zod.array(zod.object({
+  "id": zod.number(),
+  "order": zod.number(),
+  "text": zod.string(),
+  "type": zod.enum(['single', 'multi']),
+  "image": zod.string().nullish(),
+  "options": zod.array(zod.string()),
+  "correctAnswer": zod.unknown().nullish()
+})),
+  "passThreshold": zod.number()
+})
+
+
+/**
+ * @summary Get sample project sheet (Sample project tab)
+ */
+export const GetSampleSheetsResponse = zod.object({
+  "data": zod.array(zod.record(zod.string(), zod.unknown()))
 })
 
 
@@ -118,6 +204,8 @@ export const UpdateWorkerSuspendResponse = zod.object({
   "source": zod.enum(['indeed', 'upwork', 'other']),
   "accessCode": zod.string().nullish(),
   "suspended": zod.boolean(),
+  "sampleMode": zod.boolean(),
+  "screeningScore": zod.number().nullish(),
   "screeningAnswers": zod.record(zod.string(), zod.unknown()).nullish(),
   "createdAt": zod.string()
 })

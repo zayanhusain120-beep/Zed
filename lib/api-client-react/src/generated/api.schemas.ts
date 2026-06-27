@@ -267,8 +267,64 @@ export interface Worker {
   /** @nullable */
   accessCode?: string | null;
   suspended: boolean;
+  sampleMode: boolean;
+  /** @nullable */
+  screeningScore?: number | null;
   screeningAnswers?: WorkerScreeningAnswers;
   createdAt: string;
+}
+
+export interface WorkerRegistrationResult {
+  admitted: boolean;
+  worker?: Worker;
+  /** @nullable */
+  score?: number | null;
+}
+
+export type ScreeningQuestionType = typeof ScreeningQuestionType[keyof typeof ScreeningQuestionType];
+
+
+export const ScreeningQuestionType = {
+  single: 'single',
+  multi: 'multi',
+} as const;
+
+export interface ScreeningQuestion {
+  id: number;
+  order: number;
+  text: string;
+  type: ScreeningQuestionType;
+  /** @nullable */
+  image?: string | null;
+  options: string[];
+  correctAnswer?: unknown | null;
+}
+
+export type ScreeningQuestionInputType = typeof ScreeningQuestionInputType[keyof typeof ScreeningQuestionInputType];
+
+
+export const ScreeningQuestionInputType = {
+  single: 'single',
+  multi: 'multi',
+} as const;
+
+export interface ScreeningQuestionInput {
+  text: string;
+  type: ScreeningQuestionInputType;
+  /** @nullable */
+  image?: string | null;
+  options: string[];
+  correctAnswer?: unknown | null;
+}
+
+export interface ScreeningConfig {
+  questions: ScreeningQuestion[];
+  passThreshold: number;
+}
+
+export interface ScreeningConfigInput {
+  questions: ScreeningQuestionInput[];
+  passThreshold: number;
 }
 
 export type WorkerInputPaymentMethod = typeof WorkerInputPaymentMethod[keyof typeof WorkerInputPaymentMethod];
@@ -364,6 +420,12 @@ export interface DashboardStats {
   paidProjects: number;
   totalValue: number;
 }
+
+export type GetSampleSheets200DataItem = { [key: string]: unknown };
+
+export type GetSampleSheets200 = {
+  data: GetSampleSheets200DataItem[];
+};
 
 export type ListProjectsParams = {
 status?: ListProjectsStatus;

@@ -18,7 +18,9 @@ import { AdminProjectForm } from "@/pages/admin-project-form";
 import { AdminProjectDetail } from "@/pages/admin-project-detail";
 import { AdminCatalogDetail } from "@/pages/admin-catalog-detail";
 import { AdminWorkers } from "@/pages/admin-workers";
+import { AdminScreeningPage } from "@/pages/admin-screening";
 import { WorkerProfilePage } from "@/pages/worker-profile";
+import { RejectedPage } from "@/pages/rejected";
 
 const queryClient = new QueryClient();
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -154,6 +156,15 @@ function AppRoutes() {
           </ProtectedAdminRoute>
         )}
       </Route>
+      <Route path="/admin/screening">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminScreeningPage />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+
+      <Route path="/rejected" component={RejectedPage} />
 
       <Route>
         <div className="flex min-h-screen items-center justify-center bg-background text-foreground">

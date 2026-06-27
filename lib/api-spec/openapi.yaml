@@ -26,6 +26,10 @@ tags:
     description: Worker profile operations
   - name: storage
     description: Object storage upload and serving endpoints
+  - name: screening
+    description: Screening questions and configuration
+  - name: sheets
+    description: Google Sheets product catalog
 
 paths:
   /verify-code:
@@ -66,7 +70,7 @@ paths:
     post:
       operationId: registerWorker
       tags: [workers]
-      summary: Register a new worker profile
+      summary: Register a new worker profile (evaluates screening answers)
       requestBody:
         required: true
         content:
@@ -75,11 +79,80 @@ paths:
               $ref: "#/components/schemas/WorkerInput"
       responses:
         "200":
-          description: Newly created worker with generated access code
+          description: Registration result — admitted or rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkerRegistrationResult"
+
+  /workers/{id}/graduate:
+    post:
+      operationId: graduateWorker
+      tags: [workers]
+      summary: Exit sample mode and enter the full worker dashboard
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Worker updated with sampleMode false
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Worker"
+
+  /screening:
+    get:
+      operationId: getScreeningConfig
+      tags: [screening]
+      summary: Get screening questions and pass threshold
+      responses:
+        "200":
+          description: Screening config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScreeningConfig"
+    put:
+      operationId: updateScreeningConfig
+      tags: [screening]
+      summary: Replace all screening questions and pass threshold (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ScreeningConfigInput"
+      responses:
+        "200":
+          description: Updated screening config
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScreeningConfig"
+
+  /sheets/sample:
+    get:
+      operationId: getSampleSheets
+      tags: [sheets]
+      summary: Get sample project sheet (Sample project tab)
+      responses:
+        "200":
+          description: Sample project data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: true
 
   /storage/public-objects/{filePath}:
     get:
@@ -825,7 +898,7 @@ components:
 
     Worker:
       type: object
-      required: [id, name, email, paymentMethod, paymentHandle, source, suspended, createdAt]
+      required: [id, name, email, paymentMethod, paymentHandle, source, suspended, sampleMode, createdAt]
       properties:
         id:
           type: string
@@ -845,12 +918,89 @@ components:
           type: ["string", "null"]
         suspended:
           type: boolean
+        sampleMode:
+          type: boolean
+        screeningScore:
+          type: ["number", "null"]
         screeningAnswers:
           type: object
           nullable: true
           additionalProperties: true
         createdAt:
           type: string
+
+    WorkerRegistrationResult:
+      type: object
+      required: [admitted]
+      properties:
+        admitted:
+          type: boolean
+        worker:
+          $ref: "#/components/schemas/Worker"
+        score:
+          type: ["number", "null"]
+
+    ScreeningQuestion:
+      type: object
+      required: [id, order, text, type, options]
+      properties:
+        id:
+          type: integer
+        order:
+          type: integer
+        text:
+          type: string
+        type:
+          type: string
+          enum: [single, multi]
+        image:
+          type: ["string", "null"]
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          nullable: true
+
+    ScreeningQuestionInput:
+      type: object
+      required: [text, type, options]
+      properties:
+        text:
+          type: string
+        type:
+          type: string
+          enum: [single, multi]
+        image:
+          type: ["string", "null"]
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          nullable: true
+
+    ScreeningConfig:
+      type: object
+      required: [questions, passThreshold]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScreeningQuestion"
+        passThreshold:
+          type: number
+
+    ScreeningConfigInput:
+      type: object
+      required: [questions, passThreshold]
+      properties:
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScreeningQuestionInput"
+        passThreshold:
+          type: number
 
     WorkerInput:
       type: object

@@ -6,19 +6,27 @@ const router: IRouter = Router();
 
 // ── In-memory cache ──────────────────────────────────────────────────────────
 let cache: { data: any[]; ts: number } | null = null;
+let sampleCache: { data: any[]; ts: number } | null = null;
 const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
-async function fetchSheets(): Promise<any[]> {
+async function fetchSheets(tab: string = "replit-feed"): Promise<any[]> {
   const now = Date.now();
-  if (cache && now - cache.ts < CACHE_TTL) return cache.data;
+
+  if (tab === "replit-feed" && cache && now - cache.ts < CACHE_TTL) return cache.data;
+  if (tab === "Sample project" && sampleCache && now - sampleCache.ts < CACHE_TTL) return sampleCache.data;
 
   const url = process.env["SHEETS_ENDPOINT"];
   if (!url) throw new Error("SHEETS_ENDPOINT environment variable is not set");
 
-  const res = await fetch(`${url}?sheet=replit-feed`);
+  const res = await fetch(`${url}?sheet=${encodeURIComponent(tab)}`);
   if (!res.ok) throw new Error(`Sheets fetch failed: ${res.status}`);
   const json = await res.json() as { data: any[] };
-  cache = { data: json.data, ts: now };
+
+  if (tab === "replit-feed") {
+    cache = { data: json.data, ts: now };
+  } else if (tab === "Sample project") {
+    sampleCache = { data: json.data, ts: now };
+  }
   return json.data;
 }
 
@@ -45,7 +53,17 @@ function serializeProject(p: typeof projectsTable.$inferSelect) {
 // GET /api/sheets — returns all product rows (cached)
 router.get("/sheets", async (_req, res): Promise<void> => {
   try {
-    const data = await fetchSheets();
+    const data = await fetchSheets("replit-feed");
+    res.json({ data });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/sheets/sample — returns sample project tab (cached)
+router.get("/sheets/sample", async (_req, res): Promise<void> => {
+  try {
+    const data = await fetchSheets("Sample project");
     res.json({ data });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -56,6 +74,7 @@ router.get("/sheets", async (_req, res): Promise<void> => {
 router.post("/sheets/invalidate-cache", (req: any, res): void => {
   if (req.headers["x-role"] !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
   cache = null;
+  sampleCache = null;
   res.json({ ok: true });
 });
 
@@ -63,7 +82,11 @@ router.post("/sheets/invalidate-cache", (req: any, res): void => {
 router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void> => {
   if (req.userRole !== "worker") { res.status(403).json({ error: "Forbidden" }); return; }
 
-  const { productName, variantName } = req.body as { productName?: string; variantName?: string };
+  const { productName, variantName, sample } = req.body as {
+    productName?: string;
+    variantName?: string;
+    sample?: boolean;
+  };
   const workerId: string | null = req.workerId;
 
   if (!productName) { res.status(400).json({ error: "productName is required" }); return; }
@@ -84,7 +107,8 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
     return;
   }
 
-  const sheets = await fetchSheets();
+  const tab = sample ? "Sample project" : "replit-feed";
+  const sheets = await fetchSheets(tab);
   const row = sheets.find((r) => r.product_name === productName);
   if (!row) { res.status(404).json({ error: "Product not found in sheet" }); return; }
 
