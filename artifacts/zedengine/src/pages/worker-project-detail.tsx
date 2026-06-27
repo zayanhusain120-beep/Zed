@@ -339,6 +339,8 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
                   bottomRef={bottomRef}
                   viewerRole="worker"
                   onUpdateRevision={handleUpdateRevision}
+                  claimedAt={project.claimedAt}
+                  projectStatus={project.status}
                 />
               </div>
             </div>

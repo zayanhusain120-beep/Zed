@@ -180,7 +180,12 @@ function CatalogCard({
             <PlaceholderIcon />
           )}
           <div className="absolute top-2.5 left-2.5">
-            {status ? (
+            {status && dbProject?.claimedByName ? (
+              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
+                <span className="truncate max-w-[96px]">{dbProject.claimedByName}</span>
+              </span>
+            ) : status ? (
               <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
                 {STATUS_LABEL[status] ?? status.replace("_", " ")}
@@ -216,10 +221,17 @@ function DbOnlyCard({ project }: { project: DbProject }) {
         <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
           <PlaceholderIcon />
           <div className="absolute top-2.5 left-2.5">
-            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
-              <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
-              {STATUS_LABEL[status] ?? status.replace("_", " ")}
-            </span>
+            {project.claimedByName ? (
+              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
+                <span className="truncate max-w-[96px]">{project.claimedByName}</span>
+              </span>
+            ) : (
+              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
+                {STATUS_LABEL[status] ?? status.replace("_", " ")}
+              </span>
+            )}
           </div>
         </div>
         <div className="space-y-1 px-0.5">

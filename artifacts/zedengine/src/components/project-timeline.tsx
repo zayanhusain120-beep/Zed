@@ -1,4 +1,5 @@
-import { Paperclip, CheckCircle2, Clock, AlertCircle, MessageSquare } from "lucide-react";
+import { Paperclip, CheckCircle2, Clock, AlertCircle, MessageSquare, Timer } from "lucide-react";
+import { useState, useEffect } from "react";
 
 const IMAGE_EXTS = /\.(png|jpe?g|gif|webp|svg)$/i;
 function isImageUrl(url: string) {
@@ -50,6 +51,59 @@ export type Message = {
   createdAt: string;
 };
 
+/* ─── Deadline countdown banner ──────────────────────────────────────────── */
+
+function useCountdown(targetMs: number | null) {
+  const [remaining, setRemaining] = useState<number | null>(
+    targetMs !== null ? targetMs - Date.now() : null
+  );
+  useEffect(() => {
+    if (targetMs === null) return;
+    const tick = () => setRemaining(targetMs - Date.now());
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [targetMs]);
+  return remaining;
+}
+
+function DeadlineBanner({ claimedAt, projectStatus }: { claimedAt: string; projectStatus: string }) {
+  const dueMs = new Date(claimedAt).getTime() + 48 * 60 * 60 * 1000;
+  const remaining = useCountdown(dueMs);
+
+  if (remaining === null) return null;
+
+  const isOverdue = remaining < 0;
+  const abs = Math.abs(remaining);
+  const hh = Math.floor(abs / 3_600_000);
+  const mm = Math.floor((abs % 3_600_000) / 60_000);
+  const ss = Math.floor((abs % 60_000) / 1_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const timer = hh > 0 ? `${hh}h ${pad(mm)}m ${pad(ss)}s` : `${mm}m ${pad(ss)}s`;
+
+  const isApproved = ["approved", "complete", "paid"].includes(projectStatus);
+  if (isApproved) return null;
+
+  return (
+    <div className={`mb-3 flex items-center gap-2.5 px-4 py-3 rounded-2xl border text-sm font-medium ${
+      isOverdue
+        ? "bg-red-950/40 border-red-800/50 text-red-300"
+        : remaining < 4 * 3_600_000
+        ? "bg-orange-950/40 border-orange-800/50 text-orange-300"
+        : "bg-zinc-900/80 border-zinc-800 text-zinc-300"
+    }`}>
+      <Timer className="w-4 h-4 shrink-0" />
+      <span className="flex-1">
+        {isOverdue ? "First deliverable overdue by " : "First deliverable due in "}
+        <span className="font-mono font-bold">{timer}</span>
+      </span>
+      <time className="text-[11px] text-muted-foreground shrink-0">
+        by {new Date(dueMs).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+      </time>
+    </div>
+  );
+}
+
 /* ─── Main timeline ──────────────────────────────────────────────────────── */
 
 export function ProjectTimeline({
@@ -59,6 +113,8 @@ export function ProjectTimeline({
   bottomRef,
   viewerRole,
   onUpdateRevision,
+  claimedAt,
+  projectStatus,
 }: {
   messages: Message[];
   submissions: SubmissionWithRevisions[];
@@ -66,6 +122,8 @@ export function ProjectTimeline({
   bottomRef: React.RefObject<HTMLDivElement | null>;
   viewerRole: "worker" | "admin";
   onUpdateRevision?: (id: number, status: "in_progress" | "addressed") => void;
+  claimedAt?: string | null;
+  projectStatus?: string;
 }) {
   type Event =
     | { kind: "message"; data: Message; time: number }
@@ -97,6 +155,11 @@ export function ProjectTimeline({
   if (events.length === 0) {
     return (
       <div className="py-12 flex flex-col items-center gap-2 text-center">
+        {claimedAt && projectStatus && (
+          <div className="w-full mb-4">
+            <DeadlineBanner claimedAt={claimedAt} projectStatus={projectStatus} />
+          </div>
+        )}
         <MessageSquare className="w-8 h-8 text-muted-foreground/30" />
         <p className="text-sm text-muted-foreground">
           {viewerRole === "worker"
@@ -109,6 +172,9 @@ export function ProjectTimeline({
 
   return (
     <div className="space-y-3 py-4">
+      {claimedAt && projectStatus && (
+        <DeadlineBanner claimedAt={claimedAt} projectStatus={projectStatus} />
+      )}
       {events.map((event) => {
         if (event.kind === "message") {
           return (

@@ -188,7 +188,7 @@ router.post("/projects/:id/claim", requireRole, async (req: any, res): Promise<v
 
   const [project] = await db
     .update(projectsTable)
-    .set({ claimedBy: workerId, claimedByName: workerName, status: "claimed" })
+    .set({ claimedBy: workerId, claimedByName: workerName, status: "claimed", claimedAt: new Date() })
     .where(eq(projectsTable.id, params.data.id))
     .returning();
 

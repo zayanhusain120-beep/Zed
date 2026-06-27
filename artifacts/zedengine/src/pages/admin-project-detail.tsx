@@ -297,6 +297,8 @@ export function AdminProjectDetail() {
                   isLoading={msgLoading || subLoading}
                   bottomRef={bottomRef}
                   viewerRole="admin"
+                  claimedAt={project.claimedAt}
+                  projectStatus={project.status}
                 />
               </div>
             </div>
