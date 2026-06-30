@@ -276,6 +276,21 @@ router.post("/admin/project-templates/:productName/publish", requireAdmin, async
   }
 });
 
+// GET /api/project-brief/:id — fetch template data for a project (worker + admin)
+router.get("/project-brief/:id", requireWorker, async (req: any, res): Promise<void> => {
+  try {
+    const projectId = Number(req.params.id);
+    if (!projectId) { res.status(400).json({ error: "Invalid ID" }); return; }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, projectId));
+    if (!project) { res.status(404).json({ error: "Not found" }); return; }
+    const key = TEMPLATE_KEY_PREFIX + project.title;
+    const [settings] = await db.select().from(appSettingsTable).where(eq(appSettingsTable.key, key));
+    res.json({ templateData: settings?.value ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/sheets/claim — create DB project from Sheets row + claim it
 router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void> => {
   if (req.userRole !== "worker") { res.status(403).json({ error: "Forbidden" }); return; }

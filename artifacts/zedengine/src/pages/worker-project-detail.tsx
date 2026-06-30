@@ -28,8 +28,8 @@ import {
   ArrowLeft, Flag, CalendarDays, UploadCloud, AlertCircle,
   FileText, Activity, Paperclip, X, Image, ExternalLink,
 } from "lucide-react";
-import { ImageViewer } from "@/components/image-viewer";
 import { ChatInput, AttachedFile } from "@/components/compose-bar";
+import { ProjectTemplateBrief } from "@/components/project-brief";
 import { ProjectTimeline, SubmissionWithRevisions, RevisionRequest } from "@/components/project-timeline";
 import { useSheetProducts, getSections, getDaysOnMarket, getHeroImage, type SheetSection } from "@/lib/use-sheet-products";
 
@@ -73,46 +73,49 @@ export function WorkerProjectDetail() {
 /* ─── Available project view ─────────────────────────────────────────────── */
 
 function ProductView({ project, onClaim, claiming }: { project: any; onClaim: () => void; claiming: boolean }) {
-  const allImages = [
+  const fallbackImages = [
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
   ];
 
   return (
-    <div className="min-h-full">
-      <div className="px-8 pt-6">
+    <div className="h-full flex flex-col">
+      <div className="shrink-0 px-6 pt-5 pb-2">
         <Link href="/dashboard">
           <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="w-4 h-4" />Back
           </button>
         </Link>
       </div>
-      <div className="max-w-5xl mx-auto px-8 pt-6 pb-20">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-12">
-          <div>{allImages.length > 0 && <ImageViewer images={allImages} alt={project.title} />}</div>
-          <div className="space-y-6">
-            <div>
-              <p className="text-xs text-muted-foreground mb-1 font-medium uppercase tracking-wider">3D Modeling Project</p>
-              <h1 className="text-2xl font-semibold tracking-tight">{project.title}</h1>
-            </div>
-            <div className="flex items-baseline gap-3">
-              <span className="text-3xl font-semibold">${project.price}</span>
+
+      <div className="flex-1 overflow-y-auto">
+        <div className="max-w-2xl mx-auto px-6 pt-4 pb-24">
+          <div className="mb-7">
+            <p className="text-xs text-muted-foreground mb-1 font-medium uppercase tracking-wider">3D Modeling Project</p>
+            <h1 className="text-2xl font-semibold tracking-tight mb-2">{project.title}</h1>
+            <div className="flex items-baseline gap-2">
+              <span className="text-3xl font-bold">${project.price}</span>
               <span className="text-sm text-muted-foreground">fixed payout</span>
             </div>
-            <div className="bg-zinc-900 rounded-2xl p-4 space-y-3">
-              <InfoRow label="Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { weekday: "short", month: "long", day: "numeric", year: "numeric" })} />
-              {project.deliverables && <InfoRow label="Deliverables" value={project.deliverables} />}
-              {project.sizeRequirements && <InfoRow label="Size" value={project.sizeRequirements} />}
-            </div>
-            {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
-            <Button size="lg" className="w-full h-12 text-base font-medium rounded-xl" onClick={onClaim} disabled={claiming} data-testid="button-claim-sidebar">
-              {claiming ? "Claiming…" : "Claim Project"}
-            </Button>
-            {project.description && <TextBlock label="About" value={project.description} />}
-            {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}
-            {project.resources && <TextBlock label="Resources" value={project.resources} />}
           </div>
+          <ProjectTemplateBrief
+            projectId={project.id}
+            project={project}
+            fallbackImages={fallbackImages}
+          />
         </div>
+      </div>
+
+      <div className="shrink-0 border-t border-border bg-background/95 backdrop-blur px-6 py-4">
+        <Button
+          size="lg"
+          className="w-full h-12 text-base font-semibold rounded-xl"
+          onClick={onClaim}
+          disabled={claiming}
+          data-testid="button-claim-sidebar"
+        >
+          {claiming ? "Claiming…" : `Claim Project — $${project.price}`}
+        </Button>
       </div>
     </div>
   );
@@ -272,45 +275,12 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
       {/* Brief tab */}
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
-          <div className="max-w-4xl mx-auto px-6 py-8">
-            <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-10">
-              <div>{allImages.length > 0 && <ImageViewer images={allImages} alt={project.title} />}</div>
-              <div className="space-y-5">
-                <div className="bg-zinc-900 rounded-2xl p-5 space-y-4">
-                  <InfoBlock label="Payout" value={`$${project.price}`} valueClass="text-xl font-semibold" />
-                  {sheetRow && (sheetRow.variants || sheetRow.variant_type) && (
-                    <div>
-                      <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wider mb-1">Deliverables</p>
-                      {sheetRow.variants && <p className="text-sm">Variants: {sheetRow.variants}</p>}
-                      {sheetRow.variant_type && <p className="text-sm text-muted-foreground">{sheetRow.variant_type}</p>}
-                    </div>
-                  )}
-                  {sheetRow && (
-                    <InfoBlock
-                      label="Days on Market"
-                      value={(() => { const d = getDaysOnMarket(sheetRow); return d === 0 ? "New today" : `${d} day${d === 1 ? "" : "s"}`; })()}
-                    />
-                  )}
-                  {overviewSheetSections.map((s, i) => (
-                    <SheetsSectionBlock key={i} {...s} />
-                  ))}
-                  {overviewSheetSections.length === 0 && (
-                    <>
-                      <InfoBlock label="Final Deadline" value={new Date(project.deadline).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })} />
-                      {project.deliverables && <InfoBlock label="Deliverables" value={project.deliverables} />}
-                      {project.sizeRequirements && <InfoBlock label="Size / Polycount" value={project.sizeRequirements} />}
-                    </>
-                  )}
-                </div>
-                {expandedSheetSections.length > 0 && expandedSheetSections.map((s, i) => (
-                  <TextBlock key={i} label={s.heading} value={s.body} pre />
-                ))}
-                {project.milestones?.length > 0 && <MilestoneList milestones={project.milestones} />}
-                {project.description && <TextBlock label="Description" value={project.description} />}
-                {project.instructions && <TextBlock label="Instructions" value={project.instructions} pre />}
-                {project.resources && <TextBlock label="Resources" value={project.resources} />}
-              </div>
-            </div>
+          <div className="max-w-2xl mx-auto px-6 py-8">
+            <ProjectTemplateBrief
+              projectId={projectId}
+              project={project}
+              fallbackImages={allImages}
+            />
           </div>
         </div>
       )}
