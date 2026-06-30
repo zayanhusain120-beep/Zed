@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, and, or } from "drizzle-orm";
+import { eq, and, or, desc } from "drizzle-orm";
 import { db, projectsTable, workersTable, appSettingsTable } from "@workspace/db";
 
 const router: IRouter = Router();
@@ -355,6 +355,76 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
     .returning();
 
   res.json({ project: serializeProject(project) });
+});
+
+// ── Admin Projects Board ──────────────────────────────────────────────────────
+
+// GET /api/admin/projects-board
+router.get("/admin/projects-board", requireAdmin, async (_req, res): Promise<void> => {
+  try {
+    const [sheetRows, dbProjects, workers] = await Promise.all([
+      fetchSheets().catch(() => []),
+      db.select().from(projectsTable).orderBy(desc(projectsTable.createdAt)),
+      db.select({ id: workersTable.id, name: workersTable.name, email: workersTable.email })
+        .from(workersTable).where(eq(workersTable.suspended, false)),
+    ]);
+    const configuredTitles = new Set(dbProjects.map((p: any) => p.title));
+    const unconfiguredRows = sheetRows.filter((row: any) => !configuredTitles.has(row.product_name));
+    res.json({ unconfiguredRows, projects: dbProjects.map(serializeProject), workers });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/projects/:id/assign
+router.patch("/admin/projects/:id/assign", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) { res.status(400).json({ error: "Invalid ID" }); return; }
+    const { workerId, customName } = req.body as { workerId?: string; customName?: string };
+    let assignedName = customName?.trim() || null;
+    if (workerId) {
+      const [worker] = await db.select({ name: workersTable.name })
+        .from(workersTable).where(eq(workersTable.id, workerId));
+      if (worker) assignedName = worker.name;
+    }
+    const [updated] = await db.update(projectsTable)
+      .set({ claimedBy: workerId ?? null, claimedByName: assignedName, status: "claimed", claimedAt: new Date() })
+      .where(eq(projectsTable.id, id)).returning();
+    if (!updated) { res.status(404).json({ error: "Not found" }); return; }
+    res.json({ project: serializeProject(updated) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/admin/projects/:id/complete-project
+router.patch("/admin/projects/:id/complete-project", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    const [updated] = await db.update(projectsTable)
+      .set({ status: "approved" })
+      .where(eq(projectsTable.id, id)).returning();
+    if (!updated) { res.status(404).json({ error: "Not found" }); return; }
+    res.json({ project: serializeProject(updated) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/public/project/:id — no auth required
+router.get("/public/project/:id", async (req, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) { res.status(400).json({ error: "Invalid ID" }); return; }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+    if (!project) { res.status(404).json({ error: "Not found" }); return; }
+    const key = TEMPLATE_KEY_PREFIX + project.title;
+    const [settings] = await db.select().from(appSettingsTable).where(eq(appSettingsTable.key, key));
+    res.json({ project: serializeProject(project), templateData: settings?.value ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 export default router;

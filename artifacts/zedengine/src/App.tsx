@@ -21,6 +21,8 @@ import { AdminWorkers } from "@/pages/admin-workers";
 import { AdminScreeningPage } from "@/pages/admin-screening";
 import { AdminSampleProjectPage } from "@/pages/admin-sample-project";
 import { AdminProjectTemplatePage } from "@/pages/admin-project-template";
+import { AdminProjectsBoard } from "@/pages/admin-projects";
+import { PublicProjectPage } from "@/pages/public-project";
 import { WorkerProfilePage } from "@/pages/worker-profile";
 import { RejectedPage } from "@/pages/rejected";
 
@@ -115,11 +117,23 @@ function AppRoutes() {
         )}
       </Route>
 
+      {/* Public project page — no auth required */}
+      <Route path="/p/:id">
+        {() => <PublicProjectPage />}
+      </Route>
+
       {/* Admin routes — all wrapped in sidebar layout */}
       <Route path="/admin">
         {() => (
           <ProtectedAdminRoute>
             <AdminDashboard />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+      <Route path="/admin/projects">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminProjectsBoard />
           </ProtectedAdminRoute>
         )}
       </Route>

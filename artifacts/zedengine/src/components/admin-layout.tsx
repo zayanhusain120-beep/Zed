@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useListProjects, getListProjectsQueryKey } from "@workspace/api-client-react";
-import { LayoutGrid, LogOut, PanelLeft, Circle, Users, AlertCircle, ClipboardCheck, FlaskConical } from "lucide-react";
+import { LayoutGrid, LogOut, PanelLeft, Circle, Users, AlertCircle, ClipboardCheck, FlaskConical, Layers } from "lucide-react";
 
 const ALL_PARAMS = {} as const;
 
@@ -94,6 +94,15 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             label="Overview"
             collapsed={collapsed}
             active={location === "/admin"}
+          />
+
+          {/* Projects */}
+          <NavRow
+            href="/admin/projects"
+            icon={<Layers className="w-4 h-4 shrink-0" />}
+            label="Projects"
+            collapsed={collapsed}
+            active={location === "/admin/projects"}
           />
 
           {/* Workers */}

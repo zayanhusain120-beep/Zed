@@ -100,14 +100,19 @@ export function ProjectTemplateBrief({
   projectId,
   project,
   fallbackImages,
+  externalTemplateData,
 }: {
   projectId: number;
   project: any;
   fallbackImages?: string[];
+  externalTemplateData?: TemplateDraft | null;
 }) {
-  const { templateData: draft, loading } = useProjectBrief(projectId);
+  const skip = externalTemplateData !== undefined;
+  const { templateData: fetchedDraft, loading } = useProjectBrief(skip ? 0 : projectId);
+  const draft = skip ? externalTemplateData : fetchedDraft;
+  const isLoading = skip ? false : loading;
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
         <div className="w-5 h-5 rounded-full border-2 border-foreground/20 border-t-foreground animate-spin" />
