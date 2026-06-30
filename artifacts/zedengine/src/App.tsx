@@ -20,6 +20,7 @@ import { AdminCatalogDetail } from "@/pages/admin-catalog-detail";
 import { AdminWorkers } from "@/pages/admin-workers";
 import { AdminScreeningPage } from "@/pages/admin-screening";
 import { AdminSampleProjectPage } from "@/pages/admin-sample-project";
+import { AdminProjectTemplatePage } from "@/pages/admin-project-template";
 import { WorkerProfilePage } from "@/pages/worker-profile";
 import { RejectedPage } from "@/pages/rejected";
 
@@ -140,6 +141,13 @@ function AppRoutes() {
         {() => (
           <ProtectedAdminRoute>
             <AdminProjectDetail />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+      <Route path="/admin/catalog/:key/configure">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminProjectTemplatePage />
           </ProtectedAdminRoute>
         )}
       </Route>

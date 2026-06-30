@@ -1,0 +1,48 @@
+Going forward, the only information you should get from the live spreadsheet ‘replit-feed’ tab is the product name (PN), variant type (VT), variants (VR), image urls (IMG), hero image number (HN), and date created (DC). I have assigned variables to each of these and when applicable, prefill it into the template below. Each product in this spreadsheet imports as a pending project that requires additional information (from the template below) to be published as an active project. Add a menu item in Admin to manage pending and active projects, so it is always apparent which projects need more information to be published. Once published, there is a public project link with a unique random token, along with an option to download a google doc style PDF in the format of the template below, with the hero image appearing under the product brief title, and additional product images at the end of the PDF, two per page. 
+
+First, ask for Project type: [Building Lamp, create new] (if building lamp selected, use this template below. You should be able to add another template with different prompts. Where it says input, allow admin to easily enter the information for the particular project. If there are multiple options listed in a bracket for input, have a dropdown to select the desired option, and the selection should show up in a clean outlined box (potentially different color) to make it apparent it was a deliberate selection.) If there is a variable as defined above next to an input, it should be prefilled but still an option to edit it. 
+Project Brief: [Building Name]
+[DISPLAY IMAGES FROM GOOGLE SHEET IN CAROUSEL FORMAT] (Allow to edit / remove / add image links)
+Tags
+[Model from Scratch, Base Model Provided, Clean-up STL, Photo References, Complex Supports, Special Lighting Unit, Standard Base] (each tag assigned a color, and option to add a new tag. Allow to edit each tag, including color. Each tag shows up in a small, clean round container (as we currently have it). Allow multiple selections of tags.)
+Summary
+Building name: [input] ((PN), but automatically omit “Lamp” if applicable)
+Location: [Input city], [input state]
+Coordinates: [input]
+Light Type: [Standard ‘spark’ Base, Special Light Unit]
+Proposed Pay: $[input] USD
+Light Unit Specifications
+
+(ONLY SHOW THIS SECTION IF “SPECIAL LIGHT UNIT” IS SELECTED FROM LIGHT TYPE.)
+
+This project must be designed to accommodate the light unit from the product link below. Utilize dimensions from manufacturer product photos for a seamless fit. (Always account for tolerances and make the hole slightly larger than an exact match). (replit, allow me to edit this)
+
+Link to Light Unit: [input link] (allow easy access to open link in new tab)
+Dimensions
+Dimension constraint: [Height, Length] (VT)
+Dimension value: [input] [Inches, millimeters] ((VR), if there are multiple listed separated by commas, allow to choose which to display)
+(allow to add a dimension value. If another dimension value is added, add a note in red: This project requires two size variants. Scale up the 3D models from the smaller version and be sure to readjust the base mold so it stays the standard size.)
+Resources
+Provided Model: [Yes / No]
+Provided Model File: [Input link] (only show if Yes to previous question, then make sure link is clickable and accessible. Also add an option to add additional provided model files.)
+On Google Earth: [Yes / No]
+Google Earth Link: (If Yes, have a link to access this URL, but auto fill latitude, longitude, from Coordinates: [input] in summary) https://earth.google.com/web/search/latitude,longitude
+Additional Photo References: (only show if one or more links are filled out below, and option to add more)
+Reference 1: [link input]
+Need more references? Search on Google:
+Google search: (Take building name and location from summary, append them, and link click should open up a google search of that.)
+Additional Notes
+(Have a checkbox that asks, add additional notes? If selected, allow selection of dropdown and then text input, with the option to add more.)
+[Key Features to Capture, Features to Simplify or Omit, Scale / Proportion Notes, Print Orientation Notes, Special Instructions, Questions / Assumptions]:
+[manual text input]
+General Requirements
+(This is the same for each project and there are no variables or anything to be prefilled. Still, allow to edit each bullet point and add more / delete.)
+Submit one complete Cura Project File (.3mf).
+Include all required STL files in the project.
+Match the dimensions listed in this brief.
+Follow the standard workflow unless noted otherwise.
+Design for successful FDM 3D printing.
+Use the required base, opening, or assembly setup.
+Check the sliced Cura preview before submitting.
+Add supports only if needed for a successful print.
+Reasonable revisions to match the brief are included.

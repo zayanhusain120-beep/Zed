@@ -123,6 +123,159 @@ router.put("/admin/sample-projects", requireAdmin, async (req: any, res): Promis
   }
 });
 
+// ── Project template endpoints ────────────────────────────────────────────────
+
+const TEMPLATE_KEY_PREFIX = "project_template_";
+
+// GET /api/admin/project-templates/:productName
+router.get("/admin/project-templates/:productName", requireAdmin, async (req: any, res): Promise<void> => {
+  try {
+    const key = TEMPLATE_KEY_PREFIX + req.params.productName;
+    const [row] = await db.select().from(appSettingsTable).where(eq(appSettingsTable.key, key));
+    res.json({ data: row?.value ?? null });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT /api/admin/project-templates/:productName
+router.put("/admin/project-templates/:productName", requireAdmin, async (req: any, res): Promise<void> => {
+  try {
+    const key = TEMPLATE_KEY_PREFIX + req.params.productName;
+    const { data } = req.body as { data: any };
+    await db
+      .insert(appSettingsTable)
+      .values({ key, value: data })
+      .onConflictDoUpdate({ target: appSettingsTable.key, set: { value: data, updatedAt: new Date() } });
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/admin/project-templates/:productName/publish
+router.post("/admin/project-templates/:productName/publish", requireAdmin, async (req: any, res): Promise<void> => {
+  try {
+    const productName = req.params.productName;
+    const key = TEMPLATE_KEY_PREFIX + productName;
+    const [row] = await db.select().from(appSettingsTable).where(eq(appSettingsTable.key, key));
+    if (!row) { res.status(404).json({ error: "No template draft found. Save the form first." }); return; }
+
+    const d = row.value as any;
+    const selectedTags = (d.tags ?? [])
+      .filter((t: any) => (d.selectedTagIds ?? []).includes(t.id))
+      .map((t: any) => t.label)
+      .join(", ");
+
+    const lightTypeLabel = d.lightType === "special" ? "Special Light Unit" : "Standard 'spark' Base";
+
+    // Build description (summary block)
+    let description = `SUMMARY\n`;
+    if (d.buildingName) description += `Building: ${d.buildingName}\n`;
+    const loc = [d.locationCity, d.locationState].filter(Boolean).join(", ");
+    if (loc) description += `Location: ${loc}\n`;
+    if (d.coordinates) description += `Coordinates: ${d.coordinates}\n`;
+    description += `Light Type: ${lightTypeLabel}\n`;
+    if (d.proposedPay) description += `Proposed Pay: $${d.proposedPay} USD\n`;
+    if (selectedTags) description += `\nTags: ${selectedTags}`;
+
+    // Build instructions
+    let instructions = "";
+
+    // Dimensions
+    const dims = (d.dimensions ?? []).filter((dim: any) => dim.value);
+    if (dims.length > 0) {
+      instructions += `DIMENSIONS\n`;
+      for (const dim of dims) instructions += `• ${dim.constraint}: ${dim.value} ${dim.unit}\n`;
+      if (dims.length > 1) {
+        instructions += `\n⚠️ This project requires two size variants. Scale up the 3D models from the smaller version and be sure to readjust the base mold so it stays the standard size.\n`;
+      }
+      instructions += "\n";
+    }
+
+    // Light unit specs
+    if (d.lightType === "special") {
+      instructions += `LIGHT UNIT SPECIFICATIONS\n`;
+      instructions += (d.lightUnitDescription || "This project must be designed to accommodate the light unit from the product link below. Utilize dimensions from manufacturer product photos for a seamless fit. (Always account for tolerances and make the hole slightly larger than an exact match).");
+      instructions += "\n";
+      if (d.lightUnitLink) instructions += `Link to Light Unit: ${d.lightUnitLink}\n`;
+      instructions += "\n";
+    }
+
+    // Resources
+    instructions += `RESOURCES\n`;
+    instructions += `Provided Model: ${d.providedModel ? "Yes" : "No"}\n`;
+    for (const f of (d.providedModelFiles ?? []).filter(Boolean)) instructions += `• ${f}\n`;
+    instructions += `On Google Earth: ${d.onGoogleEarth ? "Yes" : "No"}\n`;
+    if (d.onGoogleEarth && d.coordinates) {
+      const coords = d.coordinates.trim().replace(/\s+/g, "");
+      instructions += `https://earth.google.com/web/search/${coords}\n`;
+    }
+    const photoRefs = (d.additionalPhotoRefs ?? []).filter(Boolean);
+    if (photoRefs.length > 0) {
+      instructions += `\nAdditional Photo References:\n`;
+      for (const ref of photoRefs) instructions += `• ${ref}\n`;
+    }
+    instructions += "\n";
+
+    // Additional notes
+    if (d.hasNotes && (d.notes ?? []).some((n: any) => n.text)) {
+      instructions += `ADDITIONAL NOTES\n`;
+      for (const note of (d.notes ?? [])) {
+        if (note.text) instructions += `${note.category}: ${note.text}\n`;
+      }
+      instructions += "\n";
+    }
+
+    // General requirements
+    const reqs = (d.generalRequirements ?? []).filter(Boolean);
+    if (reqs.length > 0) {
+      instructions += `GENERAL REQUIREMENTS\n`;
+      for (const req of reqs) instructions += `• ${req}\n`;
+    }
+
+    const price = parseFloat(d.proposedPay) || 0;
+    const deadline = new Date();
+    deadline.setFullYear(deadline.getFullYear() + 1);
+    const images = (d.images ?? []).filter(Boolean);
+
+    // Check if project with this title already exists
+    const existing = await db.select().from(projectsTable).where(eq(projectsTable.title, productName));
+    let projectId: number;
+
+    if (existing.length > 0 && existing[0].status === "available") {
+      const [updated] = await db
+        .update(projectsTable)
+        .set({ description, instructions: instructions || null, price: price.toFixed(2), referenceImages: images })
+        .where(eq(projectsTable.id, existing[0].id))
+        .returning();
+      projectId = updated.id;
+    } else if (existing.length === 0) {
+      const [project] = await db
+        .insert(projectsTable)
+        .values({
+          title: productName,
+          description,
+          instructions: instructions || null,
+          price: price.toFixed(2),
+          deadline: deadline.toISOString().split("T")[0],
+          status: "available",
+          referenceImages: images,
+          milestones: [],
+        })
+        .returning();
+      projectId = project.id;
+    } else {
+      res.status(400).json({ error: "A project with this name is already active and cannot be republished." });
+      return;
+    }
+
+    res.json({ ok: true, projectId });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/sheets/claim — create DB project from Sheets row + claim it
 router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void> => {
   if (req.userRole !== "worker") { res.status(403).json({ error: "Forbidden" }); return; }

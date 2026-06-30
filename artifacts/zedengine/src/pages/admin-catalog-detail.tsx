@@ -1,6 +1,7 @@
 import { useParams } from "wouter";
 import { Link } from "wouter";
-import { ArrowLeft, ExternalLink } from "lucide-react";
+import { ArrowLeft, ExternalLink, Settings2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ImageViewer } from "@/components/image-viewer";
 import {
   useSheetProduct,
@@ -109,12 +110,18 @@ export function AdminCatalogDetail() {
 
   return (
     <div className="min-h-full">
-      <div className="px-8 pt-6">
+      <div className="px-8 pt-6 flex items-center justify-between">
         <Link href="/admin">
           <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="w-4 h-4" />
             Back
           </button>
+        </Link>
+        <Link href={`/admin/catalog/${key}/configure`}>
+          <Button size="sm" className="gap-1.5 rounded-xl h-8 text-xs bg-violet-600 hover:bg-violet-500 text-white">
+            <Settings2 className="w-3.5 h-3.5" />
+            {dbProject ? "Edit Brief" : "Configure Brief"}
+          </Button>
         </Link>
       </div>
 
