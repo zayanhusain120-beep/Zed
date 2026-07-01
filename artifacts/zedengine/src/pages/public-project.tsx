@@ -89,7 +89,7 @@ export function PublicProjectPage() {
       <div className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-sm">
         <div className="px-6 lg:px-10 h-20 flex items-center justify-between">
           <span className="text-sm font-bold tracking-widest text-foreground/70">ZEDENGINE</span>
-          <span className="absolute left-1/2 -translate-x-1/2 text-sm font-semibold tracking-widest uppercase text-foreground/80">3D Modeling Project Details</span>
+          <span className="absolute left-1/2 -translate-x-1/2 text-base font-bold tracking-widest uppercase text-foreground">3D Modeling Project Details</span>
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold">${project.price}</span>
             <span className="text-xs text-muted-foreground">fixed payout</span>
@@ -102,7 +102,7 @@ export function PublicProjectPage() {
         {/* LEFT — image gallery, natural flow */}
         <div className="hidden lg:block">
           <div className="p-6 pr-4">
-            <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-3">
+            <p className="text-xs font-bold tracking-widest text-foreground/70 uppercase mb-3">
               Final result should match product renderings:
             </p>
             {allImages.length > 0 ? (
@@ -129,11 +129,6 @@ export function PublicProjectPage() {
           <div className="px-6 py-10 lg:px-12 lg:py-12">
             {/* Title + price */}
             <div className="mb-8 pb-6 border-b border-border">
-              <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-widest">
-                {templateData?.projectType === "building_lamp"
-                  ? "Building Lamp Project"
-                  : "3D Modeling Project"}
-              </p>
               <h1 className="text-3xl font-bold tracking-tight leading-tight mb-4">
                 {project.title}
               </h1>
