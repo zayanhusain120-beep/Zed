@@ -97,9 +97,9 @@ export function PublicProjectPage() {
       </div>
 
       {/* Body — two columns, both scroll naturally */}
-      <div className="lg:grid lg:grid-cols-2">
+      <div className="lg:grid lg:grid-cols-[2fr_3fr]">
         {/* LEFT — image gallery, natural flow */}
-        <div className="hidden lg:block border-r border-border">
+        <div className="hidden lg:block">
           <div className="p-8 pr-6">
             {allImages.length > 0 ? (
               <ImageGallery images={allImages} alt={project.title} />

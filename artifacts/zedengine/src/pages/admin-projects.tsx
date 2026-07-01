@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2 } from "lucide-react";
+import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -218,6 +218,7 @@ export function AdminProjectsBoard() {
   const [assigning, setAssigning] = useState(false);
   const [completing, setCompleting] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
   const toggleSelect = (id: number) => {
     setSelectedIds(prev => {
@@ -247,8 +248,17 @@ export function AdminProjectsBoard() {
     ...(data?.projects ?? []).map(project => ({ kind: "db" as const, project, dbStatus: getDbStatus(project) })),
   ];
 
-  const filtered = filter === "all" ? allItems : allItems.filter(item =>
+  const getItemDate = (item: UnconfigItem | DbItem): number => {
+    const str = item.kind === "unconfigured" ? item.row["Date Created"] : item.project.createdAt;
+    if (!str) return 0;
+    const t = new Date(str).getTime();
+    return isNaN(t) ? 0 : t;
+  };
+
+  const filtered = (filter === "all" ? allItems : allItems.filter(item =>
     item.kind === "unconfigured" ? filter === "unconfigured" : item.dbStatus === filter
+  )).slice().sort((a, b) =>
+    sortOrder === "newest" ? getItemDate(b) - getItemDate(a) : getItemDate(a) - getItemDate(b)
   );
 
   const counts: Record<StatusFilter, number> = {
@@ -360,23 +370,33 @@ export function AdminProjectsBoard() {
         )}
       </div>
 
-      {/* Filter tabs */}
-      <div className="flex items-center gap-1 mb-7 flex-wrap">
-        {(["all", "unconfigured", "active", "in_progress", "completed"] as StatusFilter[]).map(f => (
-          <button
-            key={f}
-            onClick={() => { setFilter(f); clearSelection(); }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              filter === f ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
-            }`}
-          >
-            {f === "unconfigured" && counts.unconfigured > 0 && (
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-            )}
-            <span className="capitalize">{f.replace("_", " ")}</span>
-            <span className="opacity-50 text-xs">{counts[f]}</span>
-          </button>
-        ))}
+      {/* Filter tabs + sort */}
+      <div className="flex items-center justify-between gap-4 mb-7">
+        <div className="flex items-center gap-1 flex-wrap">
+          {(["all", "unconfigured", "active", "in_progress", "completed"] as StatusFilter[]).map(f => (
+            <button
+              key={f}
+              onClick={() => { setFilter(f); clearSelection(); }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                filter === f ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+              }`}
+            >
+              {f === "unconfigured" && counts.unconfigured > 0 && (
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+              )}
+              <span className="capitalize">{f.replace("_", " ")}</span>
+              <span className="opacity-50 text-xs">{counts[f]}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => setSortOrder(s => s === "newest" ? "oldest" : "newest")}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors shrink-0"
+          title="Toggle sort order"
+        >
+          <ArrowUpDown className="w-3.5 h-3.5" />
+          {sortOrder === "newest" ? "Newest" : "Oldest"}
+        </button>
       </div>
 
       {/* Card grid */}
