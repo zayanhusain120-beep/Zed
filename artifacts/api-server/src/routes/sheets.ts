@@ -370,7 +370,11 @@ router.get("/admin/projects-board", requireAdmin, async (_req, res): Promise<voi
     ]);
     const configuredTitles = new Set(dbProjects.map((p: any) => p.title));
     const unconfiguredRows = sheetRows.filter((row: any) => !configuredTitles.has(row.product_name));
-    res.json({ unconfiguredRows, projects: dbProjects.map(serializeProject), workers });
+    const sheetDates: Record<string, string> = {};
+    for (const row of sheetRows) {
+      if (row["Date Created"]) sheetDates[row.product_name] = row["Date Created"];
+    }
+    res.json({ unconfiguredRows, projects: dbProjects.map(serializeProject), workers, sheetDates });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
   }

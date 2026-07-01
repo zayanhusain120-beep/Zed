@@ -26,7 +26,7 @@ type DbProject = {
   referenceImages?: string[]; coverImage?: string | null;
   createdAt?: string;
 };
-type BoardData = { unconfiguredRows: SheetRow[]; projects: DbProject[]; workers: Worker[] };
+type BoardData = { unconfiguredRows: SheetRow[]; projects: DbProject[]; workers: Worker[]; sheetDates?: Record<string, string> };
 type StatusFilter = "all" | "unconfigured" | "active" | "in_progress" | "completed";
 type DbStatus = "active" | "in_progress" | "completed";
 
@@ -93,7 +93,6 @@ function ProjectCard({
   onActionClick,
   actionLabel,
   actionIcon,
-  onDelete,
   selected,
   onToggleSelect,
   selectionActive,
@@ -107,7 +106,6 @@ function ProjectCard({
   onActionClick?: (e: React.MouseEvent) => void;
   actionLabel?: string;
   actionIcon?: React.ReactNode;
-  onDelete?: () => void;
   selected?: boolean;
   onToggleSelect?: () => void;
   selectionActive?: boolean;
@@ -168,15 +166,6 @@ function ProjectCard({
       <div className="px-0.5 space-y-1.5">
         <p className="text-[13px] font-medium leading-snug line-clamp-2">{name}</p>
         {daysAgo && <p className="text-[11px] text-muted-foreground">{daysAgo}</p>}
-        {onDelete && (
-          <button
-            onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
-            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
-            title="Delete project"
-          >
-            <Trash2 className="w-3 h-3" />
-          </button>
-        )}
       </div>
     </div>
   );
@@ -430,10 +419,9 @@ export function AdminProjectsBoard() {
                 heroImage={getProjectHeroImage(project)}
                 name={project.title}
                 status={dbStatus}
-                daysAgo={daysSince(project.createdAt)}
+                daysAgo={daysSince(data?.sheetDates?.[project.title] ?? project.createdAt)}
                 href={`/admin/projects/${project.id}`}
                 publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
-                onDelete={selectionMode ? undefined : () => handleDeleteProject(project.id)}
                 selected={selectedIds.has(project.id)}
                 onToggleSelect={() => toggleSelect(project.id)}
                 selectionActive={selectionMode}
