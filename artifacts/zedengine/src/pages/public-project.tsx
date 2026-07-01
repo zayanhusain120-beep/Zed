@@ -87,8 +87,9 @@ export function PublicProjectPage() {
     <div className="min-h-screen bg-background text-foreground">
       {/* Sticky top bar */}
       <div className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-sm">
-        <div className="px-6 lg:px-10 h-14 flex items-center justify-between">
+        <div className="px-6 lg:px-10 h-20 flex items-center justify-between">
           <span className="text-sm font-bold tracking-widest text-foreground/70">ZEDENGINE</span>
+          <span className="absolute left-1/2 -translate-x-1/2 text-sm font-semibold tracking-widest uppercase text-foreground/80">3D Modeling Project Details</span>
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold">${project.price}</span>
             <span className="text-xs text-muted-foreground">fixed payout</span>
@@ -100,7 +101,10 @@ export function PublicProjectPage() {
       <div className="lg:grid lg:grid-cols-[2fr_3fr]">
         {/* LEFT — image gallery, natural flow */}
         <div className="hidden lg:block">
-          <div className="p-8 pr-6">
+          <div className="p-6 pr-4">
+            <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-3">
+              Final result should match product renderings:
+            </p>
             {allImages.length > 0 ? (
               <ImageGallery images={allImages} alt={project.title} />
             ) : (

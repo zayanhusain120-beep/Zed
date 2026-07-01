@@ -235,7 +235,7 @@ export function ProjectTemplateBrief({
         <SectionTitle>Dimensions</SectionTitle>
         <div className="space-y-2.5">
           {dims.map((dim, i) => (
-            <BriefRow key={i} label={dim.constraint} value={`${dim.value} ${dim.unit}`} />
+            <BriefRow key={i} label={dim.constraint} value={dim.value} />
           ))}
         </div>
         {dims.length > 1 && (
