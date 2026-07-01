@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, UserPlus, CheckCheck, ExternalLink } from "lucide-react";
+import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -18,11 +18,13 @@ type SheetRow = {
   product_name: string; Payout: number; Tags?: string; variants?: string;
   image_url_1?: string; image_url_2?: string; image_url_3?: string;
   image_url_4?: string; image_url_5?: string; hero_image_number?: number;
+  "Date Created"?: string;
 };
 type DbProject = {
   id: number; title: string; status: string; price: number;
   claimedByName: string | null; claimedBy: string | null;
   referenceImages?: string[]; coverImage?: string | null;
+  createdAt?: string;
 };
 type BoardData = { unconfiguredRows: SheetRow[]; projects: DbProject[]; workers: Worker[] };
 type StatusFilter = "all" | "unconfigured" | "active" | "in_progress" | "completed";
@@ -53,6 +55,14 @@ function getProjectHeroImage(project: DbProject): string | null {
   return project.coverImage || project.referenceImages?.[0] || null;
 }
 
+function daysSince(dateStr: string | undefined): string | undefined {
+  if (!dateStr) return undefined;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return undefined;
+  const days = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+  return days === 0 ? "New today" : `${days}d ago`;
+}
+
 /* ─── Status badge overlay ───────────────────────────────────────────────── */
 
 function StatusChip({ status }: { status: "unconfigured" | DbStatus }) {
@@ -77,27 +87,31 @@ function ProjectCard({
   heroImage,
   name,
   status,
-  sub,
+  daysAgo,
   href,
   publicHref,
   onActionClick,
   actionLabel,
   actionIcon,
+  onDelete,
+  cloneHref,
 }: {
   heroImage: string | null;
   name: string;
   status: "unconfigured" | DbStatus;
-  sub?: string;
+  daysAgo?: string;
   href: string;
   publicHref?: string;
   onActionClick?: (e: React.MouseEvent) => void;
   actionLabel?: string;
   actionIcon?: React.ReactNode;
+  onDelete?: () => void;
+  cloneHref?: string;
 }) {
   return (
-    <div className="group cursor-pointer space-y-3">
+    <div className="group space-y-2">
       <Link href={href}>
-        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
+        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative cursor-pointer">
           {heroImage ? (
             <img
               src={heroImage}
@@ -138,9 +152,30 @@ function ProjectCard({
           )}
         </div>
       </Link>
-      <div className="px-0.5 space-y-0.5">
+      <div className="px-0.5 space-y-1.5">
         <p className="text-[13px] font-medium leading-snug line-clamp-2">{name}</p>
-        {sub && <p className="text-[11px] text-muted-foreground truncate">{sub}</p>}
+        {daysAgo && <p className="text-[11px] text-muted-foreground">{daysAgo}</p>}
+        <div className="flex items-center gap-1">
+          {onDelete && (
+            <button
+              onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
+              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
+              title="Delete project"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+          {cloneHref && (
+            <a
+              href={cloneHref}
+              onClick={e => e.stopPropagation()}
+              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
+              title="Create new from same template"
+            >
+              <Plus className="w-3 h-3" />
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -222,6 +257,20 @@ export function AdminProjectsBoard() {
     setAssigning(false);
   };
 
+  const handleDeleteProject = async (projectId: number) => {
+    if (!confirm("Delete this project permanently?")) return;
+    try {
+      const res = await fetch(`/api/admin/projects/${projectId}`, {
+        method: "DELETE", headers: getHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "Project deleted" });
+      fetchBoard();
+    } catch {
+      toast({ title: "Error deleting project", variant: "destructive" });
+    }
+  };
+
   const handleComplete = async (projectId: number) => {
     setCompleting(projectId);
     try {
@@ -286,8 +335,9 @@ export function AdminProjectsBoard() {
                   heroImage={getSheetHeroImage(row)}
                   name={row.product_name}
                   status="unconfigured"
-                  sub={row.Payout ? `$${row.Payout}` : undefined}
+                  daysAgo={daysSince(row["Date Created"])}
                   href={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
+                  cloneHref={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
                   actionLabel="Configure"
                   actionIcon={<Settings className="w-3 h-3" />}
                 />
@@ -301,9 +351,11 @@ export function AdminProjectsBoard() {
                 heroImage={getProjectHeroImage(project)}
                 name={project.title}
                 status={dbStatus}
-                sub={project.claimedByName ?? `$${project.price}`}
+                daysAgo={daysSince(project.createdAt)}
                 href={`/admin/projects/${project.id}`}
                 publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
+                onDelete={() => handleDeleteProject(project.id)}
+                cloneHref={`/admin/catalog/${encodeURIComponent(project.title)}/configure`}
                 onActionClick={
                   dbStatus === "active"
                     ? (e) => {

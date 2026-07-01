@@ -296,10 +296,10 @@ export function AdminProjectDetail() {
   const TwoPaneOrStack = (
     <>
       {isMobileLayout ? (
-        /* Mobile: stacked */
-        <div className="flex-1 overflow-y-auto">
+        /* Mobile: stacked — page scrolls */
+        <div>
           {allImages.length > 0 && (
-            <div className="aspect-[4/3] bg-zinc-900 overflow-hidden shrink-0">
+            <div className="aspect-[4/3] bg-zinc-900 overflow-hidden">
               <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
             </div>
           )}
@@ -308,12 +308,12 @@ export function AdminProjectDetail() {
           </div>
         </div>
       ) : (
-        /* Desktop: 2-col — smaller image left, scrollable brief right */
-        <div className="flex-1 flex overflow-hidden min-h-0">
-          <div className="w-[280px] shrink-0 border-r border-border p-5 overflow-y-auto flex flex-col">
+        /* Desktop: 2-col — both sides scroll with the page */
+        <div className="flex">
+          <div className="w-[280px] shrink-0 border-r border-border p-5 flex flex-col">
             <InlineImageGallery images={allImages} alt={project.title} />
           </div>
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1">
             <div className="px-8 py-8 max-w-2xl">
               {BriefContent}
             </div>
@@ -326,7 +326,7 @@ export function AdminProjectDetail() {
   /* ── BRANCH 1: Active — no worker assigned ─────────────────────────────── */
   if (project.status === "available") {
     return (
-      <div className="h-full flex flex-col">
+      <div>
         {SharedHeader}
 
         {/* Green active banner */}
@@ -378,7 +378,7 @@ export function AdminProjectDetail() {
   /* ── BRANCH 2: 3rd-party worker — no Activity tab ──────────────────────── */
   if (isThirdParty) {
     return (
-      <div className="h-full flex flex-col">
+      <div>
         {SharedHeader}
 
         {/* Assignment info banner */}

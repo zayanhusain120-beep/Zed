@@ -5,8 +5,9 @@ import {
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { AlertCircle } from "lucide-react";
-import { useSheetProducts, getHeroImage, type SheetProduct } from "@/lib/use-sheet-products";
+import { AlertCircle, Trash2, Plus } from "lucide-react";
+import { useSheetProducts, getHeroImage, getDaysOnMarket, type SheetProduct } from "@/lib/use-sheet-products";
+import { useToast } from "@/hooks/use-toast";
 
 /* ─── Status maps ────────────────────────────────────────────────────────── */
 
@@ -46,21 +47,50 @@ type DbProject = {
   claimedByName?: string | null;
   referenceImages?: string[];
   coverImage?: string | null;
+  createdAt?: string;
 };
+
+function getHeaders(): HeadersInit {
+  const role = localStorage.getItem("zedengine_role");
+  return role ? { "X-Role": role } : {};
+}
+
+function daysSince(dateStr: string | undefined): string | undefined {
+  if (!dateStr) return undefined;
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return undefined;
+  const days = Math.floor((Date.now() - d.getTime()) / (1000 * 60 * 60 * 24));
+  return days === 0 ? "New today" : `${days}d ago`;
+}
 
 /* ─── Main page ──────────────────────────────────────────────────────────── */
 
 export function AdminDashboard() {
+  const { toast } = useToast();
   const { data: stats, isLoading: isLoadingStats } = useGetDashboardStats({
     query: { enabled: true, queryKey: getGetDashboardStatsQueryKey() },
   });
-  const { data: projects, isLoading: isLoadingProjects } = useListProjects(
+  const { data: projects, isLoading: isLoadingProjects, refetch: refetchProjects } = useListProjects(
     {},
     { query: { queryKey: getListProjectsQueryKey({}) } },
   );
   const { data: sheetProducts, isLoading: isLoadingSheets } = useSheetProducts();
 
   const isLoading = isLoadingProjects || isLoadingSheets;
+
+  const handleDeleteProject = async (projectId: number) => {
+    if (!confirm("Delete this project permanently?")) return;
+    try {
+      const res = await fetch(`/api/admin/projects/${projectId}`, {
+        method: "DELETE", headers: getHeaders(),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "Project deleted" });
+      refetchProjects();
+    } catch {
+      toast({ title: "Error deleting project", variant: "destructive" });
+    }
+  };
 
   /* ── Bucket into pipeline groups ── */
   const needsConfigProducts:  SheetProduct[]                               = [];
@@ -147,30 +177,30 @@ export function AdminDashboard() {
             {/* ── ACTIVE ───────────────────────────────────────────────── */}
             <Section title="Active" count={activeCount}>
               {activeSheetProducts.map(({ product, db }, i) => (
-                <CatalogCard key={i} product={product} dbProject={db} />
+                <CatalogCard key={i} product={product} dbProject={db} onDelete={() => handleDeleteProject(db.id)} />
               ))}
               {orphanActive.map((p) => (
-                <DbOnlyCard key={p.id} project={p} />
+                <DbOnlyCard key={p.id} project={p} onDelete={() => handleDeleteProject(p.id)} />
               ))}
             </Section>
 
             {/* ── IN PROGRESS ──────────────────────────────────────────── */}
             <Section title="In Progress" count={inProgressCount}>
               {inProgressProducts.map(({ product, db }, i) => (
-                <CatalogCard key={i} product={product} dbProject={db} />
+                <CatalogCard key={i} product={product} dbProject={db} onDelete={() => handleDeleteProject(db.id)} />
               ))}
               {orphanInProgress.map((p) => (
-                <DbOnlyCard key={p.id} project={p} />
+                <DbOnlyCard key={p.id} project={p} onDelete={() => handleDeleteProject(p.id)} />
               ))}
             </Section>
 
             {/* ── COMPLETED ────────────────────────────────────────────── */}
             <Section title="Completed" count={completedCount}>
               {closedProducts.map(({ product, db }, i) => (
-                <CatalogCard key={i} product={product} dbProject={db} />
+                <CatalogCard key={i} product={product} dbProject={db} onDelete={() => handleDeleteProject(db.id)} />
               ))}
               {orphanClosed.map((p) => (
-                <DbOnlyCard key={p.id} project={p} />
+                <DbOnlyCard key={p.id} project={p} onDelete={() => handleDeleteProject(p.id)} />
               ))}
             </Section>
           </>
@@ -203,24 +233,28 @@ function CatalogCard({
   product,
   dbProject,
   unconfigured,
+  onDelete,
 }: {
   product: SheetProduct;
   dbProject?: DbProject;
   unconfigured?: boolean;
+  onDelete?: () => void;
 }) {
-  const heroImg = getHeroImage(product);
-  const status  = dbProject?.status;
-  const key     = encodeURIComponent(product.product_name);
-  const href    = unconfigured
+  const heroImg  = getHeroImage(product);
+  const status   = dbProject?.status;
+  const key      = encodeURIComponent(product.product_name);
+  const imgHref  = unconfigured
     ? `/admin/catalog/${key}/configure`
     : dbProject
     ? `/admin/projects/${dbProject.id}`
-    : `/admin/catalog/${key}`;
+    : `/admin/catalog/${key}/configure`;
+  const cloneHref = `/admin/catalog/${key}/configure`;
+  const daysAgo   = daysSince(product["Date Created"]);
 
   return (
-    <Link href={href}>
-      <div className="group cursor-pointer space-y-3" data-testid={`catalog-card-${product.product_name}`}>
-        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
+    <div className="group space-y-2" data-testid={`catalog-card-${product.product_name}`}>
+      <Link href={imgHref}>
+        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative cursor-pointer">
           {heroImg ? (
             <img
               src={heroImg}
@@ -236,11 +270,6 @@ function CatalogCard({
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                 Unconfigured
               </span>
-            ) : status && dbProject?.claimedByName ? (
-              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
-                <span className="truncate max-w-[96px]">{dbProject.claimedByName}</span>
-              </span>
             ) : status ? (
               <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
@@ -249,30 +278,46 @@ function CatalogCard({
             ) : null}
           </div>
         </div>
-        <div className="space-y-1 px-0.5">
-          <p className="text-[13px] font-medium leading-snug line-clamp-2">{product.product_name}</p>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground truncate">
-              {dbProject?.claimedByName ?? product.variants}
-            </span>
-            <span className="text-[13px] font-semibold shrink-0">${product.Payout}</span>
-          </div>
+      </Link>
+      <div className="space-y-1.5 px-0.5">
+        <p className="text-[13px] font-medium leading-snug line-clamp-2">{product.product_name}</p>
+        {daysAgo && <p className="text-[11px] text-muted-foreground">{daysAgo}</p>}
+        <div className="flex items-center gap-1">
+          {onDelete && (
+            <button
+              onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
+              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
+              title="Delete project"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+          <a
+            href={cloneHref}
+            onClick={e => e.stopPropagation()}
+            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
+            title="Create new from same template"
+          >
+            <Plus className="w-3 h-3" />
+          </a>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 
 /* ─── DB-only card (no Sheets match — template-published projects) ────────── */
 
-function DbOnlyCard({ project }: { project: DbProject }) {
+function DbOnlyCard({ project, onDelete }: { project: DbProject; onDelete?: () => void }) {
   const status   = project.status;
   const heroImg  = project.coverImage ?? project.referenceImages?.[0] ?? null;
+  const daysAgo  = daysSince(project.createdAt);
+  const cloneHref = `/admin/catalog/${encodeURIComponent(project.title)}/configure`;
 
   return (
-    <Link href={`/admin/projects/${project.id}`}>
-      <div className="group cursor-pointer space-y-3" data-testid={`link-admin-project-${project.id}`}>
-        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
+    <div className="group space-y-2" data-testid={`link-admin-project-${project.id}`}>
+      <Link href={`/admin/projects/${project.id}`}>
+        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative cursor-pointer">
           {heroImg ? (
             <img
               src={heroImg}
@@ -283,28 +328,37 @@ function DbOnlyCard({ project }: { project: DbProject }) {
             <PlaceholderIcon />
           )}
           <div className="absolute top-2.5 left-2.5">
-            {project.claimedByName ? (
-              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
-                <span className="truncate max-w-[96px]">{project.claimedByName}</span>
-              </span>
-            ) : (
-              <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
-                <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
-                {STATUS_LABEL[status] ?? status.replace("_", " ")}
-              </span>
-            )}
+            <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-black/60 backdrop-blur-sm border ${STATUS_COLOR[status] ?? "border-zinc-700 text-zinc-400"}`}>
+              <span className={`w-1.5 h-1.5 rounded-full ${STATUS_DOT[status] ?? "bg-zinc-500"}`} />
+              {STATUS_LABEL[status] ?? status.replace("_", " ")}
+            </span>
           </div>
         </div>
-        <div className="space-y-1 px-0.5">
-          <p className="text-[13px] font-medium leading-snug line-clamp-2">{project.title}</p>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] text-muted-foreground truncate">{project.claimedByName ?? ""}</span>
-            <span className="text-[13px] font-semibold shrink-0">${project.price}</span>
-          </div>
+      </Link>
+      <div className="space-y-1.5 px-0.5">
+        <p className="text-[13px] font-medium leading-snug line-clamp-2">{project.title}</p>
+        {daysAgo && <p className="text-[11px] text-muted-foreground">{daysAgo}</p>}
+        <div className="flex items-center gap-1">
+          {onDelete && (
+            <button
+              onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
+              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
+              title="Delete project"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          )}
+          <a
+            href={cloneHref}
+            onClick={e => e.stopPropagation()}
+            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
+            title="Create new from same template"
+          >
+            <Plus className="w-3 h-3" />
+          </a>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 

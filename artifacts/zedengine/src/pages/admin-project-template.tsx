@@ -602,7 +602,7 @@ export function AdminProjectTemplatePage() {
                 onChange={e => set("projectType", e.target.value as Draft["projectType"])}
                 className="h-9 rounded-xl border border-zinc-700 bg-zinc-800 text-sm px-3 pr-8 text-foreground w-48"
               >
-                <option value="building_lamp">Building Lamp</option>
+                <option value="building_lamp">Building Lamp Project</option>
                 <option value="custom">Custom</option>
               </select>
             </div>

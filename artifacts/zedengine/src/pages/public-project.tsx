@@ -126,7 +126,9 @@ export function PublicProjectPage() {
             {/* Title + price */}
             <div className="mb-8 pb-6 border-b border-border">
               <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-widest">
-                3D Modeling Project
+                {templateData?.projectType === "building_lamp"
+                  ? "Building Lamp Project"
+                  : "3D Modeling Project"}
               </p>
               <h1 className="text-3xl font-bold tracking-tight leading-tight mb-4">
                 {project.title}
