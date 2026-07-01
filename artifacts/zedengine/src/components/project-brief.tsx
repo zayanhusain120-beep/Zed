@@ -30,6 +30,7 @@ export type TemplateDraft = {
   hasNotes?: boolean;
   notes?: NoteEntry[];
   generalRequirements?: string[];
+  complexityRating?: string;
 };
 
 /* ─── Helpers ────────────────────────────────────────────────────────────── */
@@ -175,10 +176,37 @@ export function ProjectTemplateBrief({
 
   const sections: React.ReactNode[] = [];
 
+  /* Complexity Rating */
+  if (draft.complexityRating) {
+    const rating = Number(draft.complexityRating);
+    sections.push(
+      <section key="complexity" className="space-y-3 pt-2">
+        <SectionTitle>Complexity Rating</SectionTitle>
+        <div className="flex items-center gap-3">
+          <div className="flex gap-1">
+            {[1, 2, 3, 4, 5].map(n => (
+              <span
+                key={n}
+                className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center ${
+                  n <= rating
+                    ? "bg-orange-500 text-white"
+                    : "bg-zinc-800 text-zinc-600"
+                }`}
+              >
+                {n}
+              </span>
+            ))}
+          </div>
+          <span className="text-sm text-muted-foreground">{rating} / 5</span>
+        </div>
+      </section>
+    );
+  }
+
   /* Tags */
   if (selectedTags.length > 0) {
     sections.push(
-      <section key="tags" className="space-y-4">
+      <section key="tags" className="space-y-4 pt-2">
         <SectionTitle>Tags</SectionTitle>
         <div className="flex flex-wrap gap-2">
           {selectedTags.map(tag => (

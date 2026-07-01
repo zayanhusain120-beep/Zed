@@ -37,6 +37,7 @@ type Draft = {
   hasNotes: boolean;
   notes: NoteEntry[];
   generalRequirements: string[];
+  complexityRating: string;
 };
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
@@ -146,6 +147,7 @@ function buildDefaultDraft(product: any): Draft {
     hasNotes: false,
     notes: [{ id: gid(), category: NOTE_CATEGORIES[0], text: "" }],
     generalRequirements: [...DEFAULT_REQUIREMENTS],
+    complexityRating: "",
   };
 }
 
@@ -598,6 +600,25 @@ export function AdminProjectTemplatePage() {
                 <option value="building_lamp">Building Lamp Project</option>
                 <option value="custom">Custom</option>
               </select>
+            </div>
+          </Section>
+
+          {/* Complexity Rating */}
+          <Section title="Complexity Rating">
+            <div className="flex items-center gap-3">
+              <select
+                value={draft.complexityRating}
+                onChange={e => set("complexityRating", e.target.value)}
+                className="h-9 rounded-xl border border-zinc-700 bg-zinc-800 text-sm px-3 pr-8 text-foreground w-40"
+              >
+                <option value="">Not set</option>
+                <option value="1">1 / 5 — Very Easy</option>
+                <option value="2">2 / 5 — Easy</option>
+                <option value="3">3 / 5 — Medium</option>
+                <option value="4">4 / 5 — Hard</option>
+                <option value="5">5 / 5 — Very Hard</option>
+              </select>
+              <span className="text-xs text-muted-foreground">Leave unset to hide on the public page</span>
             </div>
           </Section>
 
