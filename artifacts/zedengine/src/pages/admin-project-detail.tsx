@@ -273,7 +273,7 @@ export function AdminProjectDetail() {
           </Button>
         )}
         <Button asChild variant="ghost" size="sm" className="h-8 px-2 text-muted-foreground hover:text-foreground" data-testid="button-edit">
-          <Link href={`/admin/projects/${projectId}/edit`}><Edit className="w-3.5 h-3.5" /></Link>
+          <Link href={`/admin/catalog/${encodeURIComponent(project.title)}/configure`}><Edit className="w-3.5 h-3.5" /></Link>
         </Button>
         <Button variant="ghost" size="sm" className="h-8 px-2 text-destructive/50 hover:text-destructive"
           onClick={handleDelete} disabled={deleteMutation.isPending} data-testid="button-delete-project">
@@ -347,7 +347,7 @@ export function AdminProjectDetail() {
             </Button>
             <Button asChild size="sm" variant="ghost"
               className="h-8 gap-1.5 text-xs text-emerald-400/60 hover:text-emerald-300 hover:bg-emerald-950/40">
-              <Link href={`/admin/projects/${projectId}/edit`}>
+              <Link href={`/admin/catalog/${encodeURIComponent(project.title)}/configure`}>
                 <Edit className="w-3.5 h-3.5" />
                 Reconfigure
               </Link>

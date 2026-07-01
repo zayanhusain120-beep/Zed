@@ -531,7 +531,7 @@ export function AdminProjectTemplatePage() {
     );
   }
 
-  if (!product) {
+  if (!draft && !product) {
     return (
       <div className="flex-1 flex items-center justify-center py-32 text-muted-foreground text-sm">
         Product not found.
@@ -541,9 +541,10 @@ export function AdminProjectTemplatePage() {
 
   if (!draft) return null;
 
-  const vrValues = parseVR(product.variants ?? "");
+  const vrValues = parseVR(product?.variants ?? "");
   const earthCoords = draft.coordinates.trim().replace(/\s+/g, "");
   const googleSearchQuery = [draft.buildingName, draft.locationCity, draft.locationState].filter(Boolean).join(" ");
+  const displayName = product?.product_name ?? productName;
 
   return (
     <div className="h-full flex flex-col">
@@ -555,7 +556,7 @@ export function AdminProjectTemplatePage() {
           </button>
         </Link>
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-semibold truncate">{product.product_name}</p>
+          <p className="text-[13px] font-semibold truncate">{displayName}</p>
           <p className="text-[11px] text-muted-foreground">Configure Project Brief</p>
         </div>
         <div className="flex items-center gap-2 shrink-0">
