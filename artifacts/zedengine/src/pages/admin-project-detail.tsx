@@ -241,11 +241,12 @@ export function AdminProjectDetail() {
   /* ── Shared header ── */
   const SharedHeader = (
     <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-2">
-      <Link href="/admin/projects">
-        <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0">
-          <ArrowLeft className="w-4 h-4" />
-        </button>
-      </Link>
+      <button
+        onClick={() => window.history.back()}
+        className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0"
+      >
+        <ArrowLeft className="w-4 h-4" />
+      </button>
       <div className="flex-1 min-w-0">
         <p className="text-[13px] font-semibold truncate">{project.title}</p>
       </div>
@@ -308,12 +309,12 @@ export function AdminProjectDetail() {
           </div>
         </div>
       ) : (
-        /* Desktop: 2-col — both sides scroll with the page */
-        <div className="flex">
-          <div className="w-[280px] shrink-0 border-r border-border p-5 flex flex-col">
+        /* Desktop: 2-col — both sides scroll naturally with the page */
+        <div className="grid grid-cols-[360px_1fr]">
+          <div className="border-r border-border p-6">
             <InlineImageGallery images={allImages} alt={project.title} />
           </div>
-          <div className="flex-1">
+          <div>
             <div className="px-8 py-8 max-w-2xl">
               {BriefContent}
             </div>
@@ -344,6 +345,13 @@ export function AdminProjectDetail() {
             >
               <ExternalLink className="w-3.5 h-3.5" />
               Open Public Link
+            </Button>
+            <Button asChild size="sm" variant="ghost"
+              className="h-8 gap-1.5 text-xs text-emerald-400/60 hover:text-emerald-300 hover:bg-emerald-950/40">
+              <Link href={`/admin/projects/${projectId}/edit`}>
+                <Edit className="w-3.5 h-3.5" />
+                Reconfigure
+              </Link>
             </Button>
             <Button
               size="sm"
@@ -504,19 +512,19 @@ function InlineImageGallery({ images, alt }: { images: string[]; alt: string }) 
 
   if (images.length === 0) {
     return (
-      <div className="flex-1 rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm min-h-[180px]">
+      <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
         No images
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col gap-3 h-full">
-      <div className="flex-1 min-h-[180px] rounded-2xl overflow-hidden bg-zinc-900">
+    <div className="flex flex-col gap-3">
+      <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900">
         <img src={src} alt={alt} className="w-full h-full object-cover" />
       </div>
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-0.5 shrink-0">
+        <div className="flex gap-2 overflow-x-auto pb-0.5">
           {images.map((img, i) => (
             <button
               key={i}

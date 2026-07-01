@@ -8,6 +8,7 @@ import {
   getGetProjectQueryKey,
   useCreateProject,
   useUpdateProject,
+  useDeleteProject,
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,7 +24,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
-import { ArrowLeft, Plus, X, Flag } from "lucide-react";
+import { ArrowLeft, Plus, X, Flag, Trash2 } from "lucide-react";
 
 const milestoneSchema = z.object({
   title: z.string().min(1, "Title required"),
@@ -60,6 +61,19 @@ export function AdminProjectForm() {
 
   const createMutation = useCreateProject();
   const updateMutation = useUpdateProject();
+  const deleteMutation = useDeleteProject();
+
+  const handleDelete = () => {
+    if (!confirm("Delete this project permanently?")) return;
+    deleteMutation.mutate({ id: projectId }, {
+      onSuccess: () => {
+        toast({ title: "Project deleted" });
+        queryClient.invalidateQueries({ queryKey: getListProjectsQueryKey() });
+        window.history.back();
+      },
+      onError: () => toast({ title: "Failed to delete", variant: "destructive" }),
+    });
+  };
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -158,12 +172,25 @@ export function AdminProjectForm() {
     <div className="min-h-full">
       {/* Page header */}
       <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-4 flex items-center gap-3">
-        <Link href={isEditing ? `/admin/projects/${projectId}` : "/admin"}>
-          <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary">
-            <ArrowLeft className="w-4 h-4" />
+        <button
+          type="button"
+          onClick={() => window.history.back()}
+          className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary"
+        >
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+        <h1 className="text-[15px] font-semibold flex-1">{isEditing ? "Edit Project" : "New Project"}</h1>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={handleDelete}
+            disabled={deleteMutation.isPending}
+            className="p-1.5 text-destructive/40 hover:text-destructive transition-colors rounded-md hover:bg-secondary"
+            title="Delete project"
+          >
+            <Trash2 className="w-4 h-4" />
           </button>
-        </Link>
-        <h1 className="text-[15px] font-semibold">{isEditing ? "Edit Project" : "New Project"}</h1>
+        )}
       </div>
 
       <div className="max-w-2xl mx-auto px-6 py-8 pb-20">

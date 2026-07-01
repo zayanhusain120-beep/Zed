@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2, Plus } from "lucide-react";
+import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -94,7 +94,9 @@ function ProjectCard({
   actionLabel,
   actionIcon,
   onDelete,
-  cloneHref,
+  selected,
+  onToggleSelect,
+  selectionActive,
 }: {
   heroImage: string | null;
   name: string;
@@ -106,76 +108,85 @@ function ProjectCard({
   actionLabel?: string;
   actionIcon?: React.ReactNode;
   onDelete?: () => void;
-  cloneHref?: string;
+  selected?: boolean;
+  onToggleSelect?: () => void;
+  selectionActive?: boolean;
 }) {
   return (
-    <div className="group space-y-2">
-      <Link href={href}>
-        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative cursor-pointer">
-          {heroImage ? (
-            <img
-              src={heroImage}
-              alt={name}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-            />
-          ) : (
-            <PlaceholderIcon />
-          )}
-          {/* Status chip */}
-          <div className="absolute top-2.5 left-2.5">
-            <StatusChip status={status} />
-          </div>
-          {/* Public link button (top-right, active cards only) */}
-          {publicHref && (
-            <a
-              href={publicHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={e => e.stopPropagation()}
-              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/70 hover:text-white hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100"
-              title="Open public link"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          )}
-          {/* Action button on hover */}
-          {onActionClick && actionLabel && (
-            <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
-              <button
-                onClick={onActionClick}
-                className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-black/70 backdrop-blur-sm text-xs font-semibold text-white border border-white/20 hover:bg-black/90 transition-colors"
-              >
-                {actionIcon}
-                {actionLabel}
-              </button>
+    <div className={`group space-y-2 ${selected ? "opacity-100" : ""}`}>
+      <div className="relative">
+        <Link href={selectionActive ? "#" : href}>
+          <div
+            onClick={selectionActive && onToggleSelect ? (e) => { e.preventDefault(); onToggleSelect(); } : undefined}
+            className={`aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative cursor-pointer ring-2 transition-all ${selected ? "ring-foreground" : "ring-transparent"}`}
+          >
+            {heroImage ? (
+              <img
+                src={heroImage}
+                alt={name}
+                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+            ) : (
+              <PlaceholderIcon />
+            )}
+            {/* Status chip */}
+            <div className="absolute top-2.5 left-2.5">
+              <StatusChip status={status} />
             </div>
-          )}
-        </div>
-      </Link>
+            {/* Select checkbox — shows on hover or when active */}
+            {onToggleSelect && (
+              <button
+                onClick={e => { e.stopPropagation(); e.preventDefault(); onToggleSelect(); }}
+                className={`absolute bottom-2.5 right-2.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
+                  selected
+                    ? "bg-foreground border-foreground opacity-100"
+                    : "bg-black/50 border-white/40 opacity-0 group-hover:opacity-100"
+                } ${selectionActive ? "opacity-100" : ""}`}
+                title={selected ? "Deselect" : "Select"}
+              >
+                {selected && <span className="w-2 h-2 rounded-full bg-background" />}
+              </button>
+            )}
+            {/* Public link button (top-right) */}
+            {publicHref && !selectionActive && (
+              <a
+                href={publicHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={e => e.stopPropagation()}
+                className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/70 hover:text-white hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100"
+                title="Open public link"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            )}
+            {/* Action button on hover */}
+            {onActionClick && actionLabel && !selectionActive && (
+              <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  onClick={onActionClick}
+                  className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-black/70 backdrop-blur-sm text-xs font-semibold text-white border border-white/20 hover:bg-black/90 transition-colors"
+                >
+                  {actionIcon}
+                  {actionLabel}
+                </button>
+              </div>
+            )}
+          </div>
+        </Link>
+      </div>
       <div className="px-0.5 space-y-1.5">
         <p className="text-[13px] font-medium leading-snug line-clamp-2">{name}</p>
         {daysAgo && <p className="text-[11px] text-muted-foreground">{daysAgo}</p>}
-        <div className="flex items-center gap-1">
-          {onDelete && (
-            <button
-              onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
-              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
-              title="Delete project"
-            >
-              <Trash2 className="w-3 h-3" />
-            </button>
-          )}
-          {cloneHref && (
-            <a
-              href={cloneHref}
-              onClick={e => e.stopPropagation()}
-              className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
-              title="Create new from same template"
-            >
-              <Plus className="w-3 h-3" />
-            </a>
-          )}
-        </div>
+        {onDelete && (
+          <button
+            onClick={e => { e.stopPropagation(); e.preventDefault(); onDelete(); }}
+            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-destructive hover:bg-secondary transition-colors"
+            title="Delete project"
+          >
+            <Trash2 className="w-3 h-3" />
+          </button>
+        )}
       </div>
     </div>
   );
@@ -206,6 +217,17 @@ export function AdminProjectsBoard() {
   const [customName, setCustomName] = useState("");
   const [assigning, setAssigning] = useState(false);
   const [completing, setCompleting] = useState<number | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+
+  const toggleSelect = (id: number) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const clearSelection = () => setSelectedIds(new Set());
 
   const fetchBoard = useCallback(async () => {
     try {
@@ -271,6 +293,23 @@ export function AdminProjectsBoard() {
     }
   };
 
+  const handleDeleteSelected = async () => {
+    if (selectedIds.size === 0) return;
+    if (!confirm(`Delete ${selectedIds.size} project${selectedIds.size > 1 ? "s" : ""} permanently?`)) return;
+    const ids = Array.from(selectedIds);
+    let failed = 0;
+    await Promise.all(ids.map(async (id) => {
+      try {
+        const res = await fetch(`/api/admin/projects/${id}`, { method: "DELETE", headers: getHeaders() });
+        if (!res.ok) failed++;
+      } catch { failed++; }
+    }));
+    clearSelection();
+    fetchBoard();
+    if (failed > 0) toast({ title: `${failed} deletion${failed > 1 ? "s" : ""} failed`, variant: "destructive" });
+    else toast({ title: `${ids.length} project${ids.length > 1 ? "s" : ""} deleted` });
+  };
+
   const handleComplete = async (projectId: number) => {
     setCompleting(projectId);
     try {
@@ -297,9 +336,28 @@ export function AdminProjectsBoard() {
   return (
     <div className="p-8">
       {/* Header */}
-      <div className="mb-7">
-        <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-        <p className="text-sm text-muted-foreground mt-1">Your 3D modeling pipeline</p>
+      <div className="mb-7 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
+          <p className="text-sm text-muted-foreground mt-1">Your 3D modeling pipeline</p>
+        </div>
+        {selectedIds.size > 0 && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              onClick={clearSelection}
+              className="px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleDeleteSelected}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete {selectedIds.size}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Filter tabs */}
@@ -307,7 +365,7 @@ export function AdminProjectsBoard() {
         {(["all", "unconfigured", "active", "in_progress", "completed"] as StatusFilter[]).map(f => (
           <button
             key={f}
-            onClick={() => setFilter(f)}
+            onClick={() => { setFilter(f); clearSelection(); }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
               filter === f ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             }`}
@@ -337,7 +395,6 @@ export function AdminProjectsBoard() {
                   status="unconfigured"
                   daysAgo={daysSince(row["Date Created"])}
                   href={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
-                  cloneHref={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
                   actionLabel="Configure"
                   actionIcon={<Settings className="w-3 h-3" />}
                 />
@@ -355,7 +412,9 @@ export function AdminProjectsBoard() {
                 href={`/admin/projects/${project.id}`}
                 publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
                 onDelete={() => handleDeleteProject(project.id)}
-                cloneHref={`/admin/catalog/${encodeURIComponent(project.title)}/configure`}
+                selected={selectedIds.has(project.id)}
+                onToggleSelect={() => toggleSelect(project.id)}
+                selectionActive={selectedIds.size > 0}
                 onActionClick={
                   dbStatus === "active"
                     ? (e) => {

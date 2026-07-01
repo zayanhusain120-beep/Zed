@@ -5,7 +5,7 @@ import {
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { AlertCircle, Trash2, Plus } from "lucide-react";
+import { AlertCircle, Trash2 } from "lucide-react";
 import { useSheetProducts, getHeroImage, getDaysOnMarket, type SheetProduct } from "@/lib/use-sheet-products";
 import { useToast } from "@/hooks/use-toast";
 
@@ -248,7 +248,6 @@ function CatalogCard({
     : dbProject
     ? `/admin/projects/${dbProject.id}`
     : `/admin/catalog/${key}/configure`;
-  const cloneHref = `/admin/catalog/${key}/configure`;
   const daysAgo   = daysSince(product["Date Created"]);
 
   return (
@@ -292,14 +291,6 @@ function CatalogCard({
               <Trash2 className="w-3 h-3" />
             </button>
           )}
-          <a
-            href={cloneHref}
-            onClick={e => e.stopPropagation()}
-            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
-            title="Create new from same template"
-          >
-            <Plus className="w-3 h-3" />
-          </a>
         </div>
       </div>
     </div>
@@ -312,7 +303,6 @@ function DbOnlyCard({ project, onDelete }: { project: DbProject; onDelete?: () =
   const status   = project.status;
   const heroImg  = project.coverImage ?? project.referenceImages?.[0] ?? null;
   const daysAgo  = daysSince(project.createdAt);
-  const cloneHref = `/admin/catalog/${encodeURIComponent(project.title)}/configure`;
 
   return (
     <div className="group space-y-2" data-testid={`link-admin-project-${project.id}`}>
@@ -348,14 +338,6 @@ function DbOnlyCard({ project, onDelete }: { project: DbProject; onDelete?: () =
               <Trash2 className="w-3 h-3" />
             </button>
           )}
-          <a
-            href={cloneHref}
-            onClick={e => e.stopPropagation()}
-            className="w-6 h-6 rounded-md flex items-center justify-center text-muted-foreground/40 hover:text-foreground hover:bg-secondary transition-colors"
-            title="Create new from same template"
-          >
-            <Plus className="w-3 h-3" />
-          </a>
         </div>
       </div>
     </div>

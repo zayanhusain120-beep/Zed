@@ -11,8 +11,8 @@ function ImageGallery({ images, alt }: { images: string[]; alt: string }) {
   const activeImg = images[Math.min(activeIdx, images.length - 1)];
 
   return (
-    <div className="flex flex-col gap-3 h-full">
-      <div className="flex-1 min-h-0 rounded-2xl overflow-hidden bg-zinc-900">
+    <div className="flex flex-col gap-3">
+      <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900">
         {activeImg ? (
           <img src={activeImg} alt={alt} className="w-full h-full object-cover" />
         ) : (
@@ -20,7 +20,7 @@ function ImageGallery({ images, alt }: { images: string[]; alt: string }) {
         )}
       </div>
       {images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-0.5 shrink-0">
+        <div className="flex gap-2 overflow-x-auto pb-0.5">
           {images.map((img, i) => (
             <button
               key={i}
@@ -81,7 +81,7 @@ export function PublicProjectPage() {
     ...((templateData as any)?.images ?? []).filter(Boolean),
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
-  ].filter((v: string, i: number, a: string[]) => a.indexOf(v) === i); // deduplicate
+  ].filter((v: string, i: number, a: string[]) => a.indexOf(v) === i);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -96,27 +96,27 @@ export function PublicProjectPage() {
         </div>
       </div>
 
-      {/* Body */}
-      <div className="lg:grid lg:grid-cols-2" style={{ minHeight: "calc(100vh - 3.5rem)" }}>
-        {/* LEFT — sticky image gallery (desktop only) */}
-        <div className="hidden lg:block sticky top-14 self-start" style={{ height: "calc(100vh - 3.5rem)" }}>
-          <div className="h-full p-8 pr-6">
+      {/* Body — two columns, both scroll naturally */}
+      <div className="lg:grid lg:grid-cols-2">
+        {/* LEFT — image gallery, natural flow */}
+        <div className="hidden lg:block border-r border-border">
+          <div className="p-8 pr-6">
             {allImages.length > 0 ? (
               <ImageGallery images={allImages} alt={project.title} />
             ) : (
-              <div className="h-full rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
+              <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
                 No images
               </div>
             )}
           </div>
         </div>
 
-        {/* RIGHT — scrollable info */}
-        <div className="lg:border-l border-border">
-          {/* Mobile image (full-width, no gallery) */}
+        {/* RIGHT — info, natural flow */}
+        <div>
+          {/* Mobile image (above info, full-width) */}
           {allImages.length > 0 && (
             <div className="lg:hidden">
-              <div className="aspect-[4/3] bg-zinc-900 overflow-hidden">
+              <div className="aspect-[4/5] bg-zinc-900 overflow-hidden">
                 <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
               </div>
             </div>
