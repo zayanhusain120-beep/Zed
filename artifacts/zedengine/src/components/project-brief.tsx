@@ -94,51 +94,6 @@ function LinkButton({ url, label }: { url: string; label: string }) {
   );
 }
 
-/* ─── Link preview card (iMessage style) ────────────────────────────────── */
-
-function LinkPreviewCard({ url }: { url: string }) {
-  const [imgError, setImgError] = useState(false);
-  let domain = "";
-  try { domain = new URL(url).hostname.replace("www.", ""); } catch { /* ignore */ }
-  const isDirectImage = /\.(jpe?g|png|webp|gif|svg)(\?|$)/i.test(url);
-
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="group block rounded-xl overflow-hidden border border-border hover:border-foreground/30 transition-colors bg-zinc-950"
-    >
-      <div className="aspect-video relative overflow-hidden bg-zinc-900">
-        {isDirectImage && !imgError ? (
-          <img
-            src={url}
-            alt=""
-            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            onError={() => setImgError(true)}
-          />
-        ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-4">
-            {domain && (
-              <img
-                src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
-                alt=""
-                className="w-8 h-8 rounded"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-              />
-            )}
-            <span className="text-xs text-muted-foreground text-center">{domain}</span>
-          </div>
-        )}
-        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
-      </div>
-      <div className="px-3 py-2 border-t border-border">
-        <p className="text-[11px] font-medium text-muted-foreground">{domain}</p>
-        <p className="text-[10px] text-muted-foreground/50 truncate mt-0.5">{url}</p>
-      </div>
-    </a>
-  );
-}
 
 /* ─── Resource sub-label ─────────────────────────────────────────────────── */
 
@@ -320,11 +275,11 @@ export function ProjectTemplateBrief({
 
         {/* Additional Photo References */}
         {photoRefs.length > 0 && (
-          <div className="space-y-3">
-            <ResourceLabel label="Additional Photo References" />
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">Additional Photo References</p>
+            <div className="flex flex-wrap gap-2">
               {photoRefs.map((ref, i) => (
-                <LinkPreviewCard key={i} url={ref} />
+                <LinkButton key={i} url={ref} label={photoRefs.length > 1 ? `Photo Reference ${i + 1}` : "Photo Reference"} />
               ))}
             </div>
           </div>
@@ -332,11 +287,9 @@ export function ProjectTemplateBrief({
 
         {/* Search on Google */}
         {googleUrl && (
-          <div className="space-y-3">
-            <ResourceLabel label="Need More References? Search on Google" />
-            <div className="grid grid-cols-1 max-w-xs">
-              <LinkPreviewCard url={googleUrl} />
-            </div>
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">Need More References? Search on Google</p>
+            <LinkButton url={googleUrl} label="Search on Google" />
           </div>
         )}
       </div>
