@@ -371,7 +371,7 @@ export function ProjectTemplateBrief({
       {sections.map((section, i) => (
         <div key={i}>
           {i > 0 && <Divider />}
-          <div className="py-6">{section}</div>
+          <div className="pt-3 pb-6">{section}</div>
         </div>
       ))}
     </div>
