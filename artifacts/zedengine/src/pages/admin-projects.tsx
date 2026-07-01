@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, UserPlus, CheckCheck } from "lucide-react";
+import { Settings, UserPlus, CheckCheck, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -79,6 +79,7 @@ function ProjectCard({
   status,
   sub,
   href,
+  publicHref,
   onActionClick,
   actionLabel,
   actionIcon,
@@ -88,6 +89,7 @@ function ProjectCard({
   status: "unconfigured" | DbStatus;
   sub?: string;
   href: string;
+  publicHref?: string;
   onActionClick?: (e: React.MouseEvent) => void;
   actionLabel?: string;
   actionIcon?: React.ReactNode;
@@ -109,6 +111,19 @@ function ProjectCard({
           <div className="absolute top-2.5 left-2.5">
             <StatusChip status={status} />
           </div>
+          {/* Public link button (top-right, active cards only) */}
+          {publicHref && (
+            <a
+              href={publicHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={e => e.stopPropagation()}
+              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-lg bg-black/60 backdrop-blur-sm border border-white/15 flex items-center justify-center text-white/70 hover:text-white hover:bg-black/80 transition-colors opacity-0 group-hover:opacity-100"
+              title="Open public link"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          )}
           {/* Action button on hover */}
           {onActionClick && actionLabel && (
             <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -288,6 +303,7 @@ export function AdminProjectsBoard() {
                 status={dbStatus}
                 sub={project.claimedByName ?? `$${project.price}`}
                 href={`/admin/projects/${project.id}`}
+                publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
                 onActionClick={
                   dbStatus === "active"
                     ? (e) => {
