@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 /* ─── Types ──────────────────────────────────────────────────────────────── */
 
 type TagDef = { id: string; label: string; color: string };
-type DimensionEntry = { id: string; constraint: string; value: string; unit: "Inches" | "Millimeters" };
+type DimensionEntry = { id: string; constraint: string; value: string; unit?: string };
 type NoteEntry = { id: string; category: string; text: string };
 
 type Draft = {
@@ -396,14 +396,6 @@ function DimensionsSection({
                 placeholder="Value…"
                 className="h-8 text-xs flex-1 bg-zinc-800 border-zinc-700"
               />
-              <select
-                value={dim.unit}
-                onChange={e => update(dim.id, { unit: e.target.value as "Inches" | "Millimeters" })}
-                className="h-8 rounded-xl border border-zinc-700 bg-zinc-800 text-xs px-2 pr-6 text-foreground"
-              >
-                <option value="Inches">Inches</option>
-                <option value="Millimeters">Millimeters</option>
-              </select>
               {dimensions.length > 1 && (
                 <button onClick={() => remove(dim.id)} className="text-zinc-600 hover:text-red-400 transition-colors shrink-0">
                   <X className="w-3.5 h-3.5" />
