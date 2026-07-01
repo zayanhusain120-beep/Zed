@@ -94,18 +94,75 @@ function LinkButton({ url, label }: { url: string; label: string }) {
   );
 }
 
-/* ─── Main component ─────────────────────────────────────────────────────── */
+/* ─── Link preview card (iMessage style) ────────────────────────────────── */
+
+function LinkPreviewCard({ url }: { url: string }) {
+  const [imgError, setImgError] = useState(false);
+  let domain = "";
+  try { domain = new URL(url).hostname.replace("www.", ""); } catch { /* ignore */ }
+  const isDirectImage = /\.(jpe?g|png|webp|gif|svg)(\?|$)/i.test(url);
+
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="group block rounded-xl overflow-hidden border border-border hover:border-foreground/30 transition-colors bg-zinc-950"
+    >
+      <div className="aspect-video relative overflow-hidden bg-zinc-900">
+        {isDirectImage && !imgError ? (
+          <img
+            src={url}
+            alt=""
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+            onError={() => setImgError(true)}
+          />
+        ) : (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-2 p-4">
+            {domain && (
+              <img
+                src={`https://www.google.com/s2/favicons?domain=${domain}&sz=48`}
+                alt=""
+                className="w-8 h-8 rounded"
+                onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
+              />
+            )}
+            <span className="text-xs text-muted-foreground text-center">{domain}</span>
+          </div>
+        )}
+        <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />
+      </div>
+      <div className="px-3 py-2 border-t border-border">
+        <p className="text-[11px] font-medium text-muted-foreground">{domain}</p>
+        <p className="text-[10px] text-muted-foreground/50 truncate mt-0.5">{url}</p>
+      </div>
+    </a>
+  );
+}
+
+/* ─── Resource sub-label ─────────────────────────────────────────────────── */
+
+function ResourceLabel({ label, value }: { label: string; value?: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="text-sm text-muted-foreground w-32 shrink-0">{label}</span>
+      {value !== undefined && <span className="text-sm">{value}</span>}
+    </div>
+  );
+}
 
 export function ProjectTemplateBrief({
   projectId,
   project,
   fallbackImages,
   externalTemplateData,
+  hideImages,
 }: {
   projectId: number;
   project: any;
   fallbackImages?: string[];
   externalTemplateData?: TemplateDraft | null;
+  hideImages?: boolean;
 }) {
   const skip = externalTemplateData !== undefined;
   const { templateData: fetchedDraft, loading } = useProjectBrief(skip ? 0 : projectId);
@@ -240,13 +297,14 @@ export function ProjectTemplateBrief({
 
   /* Resources */
   sections.push(
-    <section key="resources" className="space-y-4">
+    <section key="resources" className="space-y-5">
       <SectionTitle>Resources</SectionTitle>
-      <div className="space-y-4">
-        <div className="space-y-2.5">
-          <BriefRow label="Provided Model" value={draft.providedModel ? "Yes" : "No"} />
+      <div className="space-y-5">
+        {/* Provided Model */}
+        <div className="space-y-2">
+          <ResourceLabel label="Provided Model" value={draft.providedModel ? "Yes" : "No"} />
           {draft.providedModel && modelFiles.length > 0 && (
-            <div className="flex flex-col gap-2 pl-1">
+            <div className="flex flex-wrap gap-2">
               {modelFiles.map((f, i) => (
                 <LinkButton key={i} url={f} label={modelFiles.length > 1 ? `Model File ${i + 1}` : "Model File"} />
               ))}
@@ -254,29 +312,31 @@ export function ProjectTemplateBrief({
           )}
         </div>
 
-        <div className="space-y-2.5">
-          <BriefRow label="On Google Earth" value={draft.onGoogleEarth ? "Yes" : "No"} />
-          {draft.onGoogleEarth && earthUrl && (
-            <div className="pl-1">
-              <LinkButton url={earthUrl} label="Open in Google Earth" />
-            </div>
-          )}
+        {/* On Google Earth */}
+        <div className="space-y-2">
+          <ResourceLabel label="On Google Earth" value={draft.onGoogleEarth ? "Yes" : "No"} />
+          {draft.onGoogleEarth && earthUrl && <LinkButton url={earthUrl} label="Open in Google Earth" />}
         </div>
 
+        {/* Additional Photo References */}
         {photoRefs.length > 0 && (
-          <div className="space-y-2.5">
-            <BriefRow label="Photo References" value="" />
-            <div className="flex flex-col gap-2 pl-1">
+          <div className="space-y-3">
+            <ResourceLabel label="Additional Photo References" />
+            <div className="grid grid-cols-2 gap-2">
               {photoRefs.map((ref, i) => (
-                <LinkButton key={i} url={ref} label={`Photo Reference ${i + 1}`} />
+                <LinkPreviewCard key={i} url={ref} />
               ))}
             </div>
           </div>
         )}
 
+        {/* Search on Google */}
         {googleUrl && (
-          <div className="pl-1">
-            <LinkButton url={googleUrl} label={`Search: ${googleQuery}`} />
+          <div className="space-y-3">
+            <ResourceLabel label="Need More References? Search on Google" />
+            <div className="grid grid-cols-1 max-w-xs">
+              <LinkPreviewCard url={googleUrl} />
+            </div>
           </div>
         )}
       </div>
@@ -319,8 +379,8 @@ export function ProjectTemplateBrief({
 
   return (
     <div className="space-y-2">
-      {/* Images */}
-      {allImages.length > 0 && (
+      {/* Images — hidden when parent handles the gallery (e.g. public project 2-col layout) */}
+      {!hideImages && allImages.length > 0 && (
         <div className="mb-8">
           <ImageViewer images={allImages} alt={project.title} />
         </div>

@@ -1,10 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import {
-  ExternalLink, Copy, UserPlus, CheckCheck, Settings,
-  AlertCircle,
-} from "lucide-react";
+import { Settings, UserPlus, CheckCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,15 +11,24 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 
+/* ─── Types ──────────────────────────────────────────────────────────────── */
+
 type Worker = { id: string; name: string; email: string };
-type SheetRow = { product_name: string; Payout: number; Tags?: string; variants?: string };
+type SheetRow = {
+  product_name: string; Payout: number; Tags?: string; variants?: string;
+  image_url_1?: string; image_url_2?: string; image_url_3?: string;
+  image_url_4?: string; image_url_5?: string; hero_image_number?: number;
+};
 type DbProject = {
   id: number; title: string; status: string; price: number;
   claimedByName: string | null; claimedBy: string | null;
+  referenceImages?: string[]; coverImage?: string | null;
 };
 type BoardData = { unconfiguredRows: SheetRow[]; projects: DbProject[]; workers: Worker[] };
 type StatusFilter = "all" | "unconfigured" | "active" | "in_progress" | "completed";
 type DbStatus = "active" | "in_progress" | "completed";
+
+/* ─── Helpers ────────────────────────────────────────────────────────────── */
 
 function getHeaders(): HeadersInit {
   const role = localStorage.getItem("zedengine_role");
@@ -37,35 +43,107 @@ function getDbStatus(p: DbProject): DbStatus {
   return "completed";
 }
 
-/* ─── Status badge ─────────────────────────────────────────────────────────── */
+function getSheetHeroImage(row: SheetRow): string | null {
+  const n = row.hero_image_number;
+  const key = n ? (`image_url_${n}` as keyof SheetRow) : "image_url_1";
+  return (row[key] as string) || row.image_url_1 || null;
+}
 
-function StatusPill({ status }: { status: "unconfigured" | DbStatus }) {
+function getProjectHeroImage(project: DbProject): string | null {
+  return project.coverImage || project.referenceImages?.[0] || null;
+}
+
+/* ─── Status badge overlay ───────────────────────────────────────────────── */
+
+function StatusChip({ status }: { status: "unconfigured" | DbStatus }) {
   const cfg = {
-    unconfigured: { dot: "bg-amber-400", label: "Unconfigured", text: "text-amber-400" },
-    active:        { dot: "bg-blue-400",  label: "Active",        text: "text-blue-400"  },
-    in_progress:   { dot: "bg-orange-400",label: "In Progress",   text: "text-orange-400"},
-    completed:     { dot: "bg-emerald-400",label: "Completed",    text: "text-emerald-400"},
+    unconfigured: { dot: "bg-amber-400", label: "Unconfigured", border: "border-amber-500/40", text: "text-amber-300" },
+    active:       { dot: "bg-blue-400",  label: "Active",        border: "border-blue-500/40",  text: "text-blue-300"  },
+    in_progress:  { dot: "bg-orange-400",label: "In Progress",   border: "border-orange-500/40",text: "text-orange-300"},
+    completed:    { dot: "bg-emerald-400",label: "Completed",    border: "border-emerald-500/40",text: "text-emerald-300"},
   }[status];
 
   return (
-    <div className={`flex items-center gap-1.5 shrink-0 ${cfg.text}`}>
+    <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-black/60 backdrop-blur-sm border ${cfg.border} ${cfg.text}`}>
       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
-      <span className="text-xs font-medium whitespace-nowrap">{cfg.label}</span>
-    </div>
-  );
-}
-
-/* ─── Column header ────────────────────────────────────────────────────────── */
-
-function ColHead({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return (
-    <span className={`text-[11px] font-semibold uppercase tracking-wider text-muted-foreground ${className}`}>
-      {children}
+      {cfg.label}
     </span>
   );
 }
 
-/* ─── Main page ────────────────────────────────────────────────────────────── */
+/* ─── Media card ─────────────────────────────────────────────────────────── */
+
+function ProjectCard({
+  heroImage,
+  name,
+  status,
+  sub,
+  href,
+  onActionClick,
+  actionLabel,
+  actionIcon,
+}: {
+  heroImage: string | null;
+  name: string;
+  status: "unconfigured" | DbStatus;
+  sub?: string;
+  href: string;
+  onActionClick?: (e: React.MouseEvent) => void;
+  actionLabel?: string;
+  actionIcon?: React.ReactNode;
+}) {
+  return (
+    <div className="group cursor-pointer space-y-3">
+      <Link href={href}>
+        <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 relative">
+          {heroImage ? (
+            <img
+              src={heroImage}
+              alt={name}
+              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            />
+          ) : (
+            <PlaceholderIcon />
+          )}
+          {/* Status chip */}
+          <div className="absolute top-2.5 left-2.5">
+            <StatusChip status={status} />
+          </div>
+          {/* Action button on hover */}
+          {onActionClick && actionLabel && (
+            <div className="absolute inset-x-0 bottom-0 p-3 opacity-0 group-hover:opacity-100 transition-opacity">
+              <button
+                onClick={onActionClick}
+                className="w-full flex items-center justify-center gap-1.5 py-2 rounded-xl bg-black/70 backdrop-blur-sm text-xs font-semibold text-white border border-white/20 hover:bg-black/90 transition-colors"
+              >
+                {actionIcon}
+                {actionLabel}
+              </button>
+            </div>
+          )}
+        </div>
+      </Link>
+      <div className="px-0.5 space-y-0.5">
+        <p className="text-[13px] font-medium leading-snug line-clamp-2">{name}</p>
+        {sub && <p className="text-[11px] text-muted-foreground truncate">{sub}</p>}
+      </div>
+    </div>
+  );
+}
+
+function PlaceholderIcon() {
+  return (
+    <div className="w-full h-full flex items-center justify-center">
+      <svg className="w-10 h-10 text-zinc-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="8.5" cy="8.5" r="1.5" />
+        <path d="M21 15l-5-5L5 21" />
+      </svg>
+    </div>
+  );
+}
+
+/* ─── Main page ──────────────────────────────────────────────────────────── */
 
 export function AdminProjectsBoard() {
   const { toast } = useToast();
@@ -90,9 +168,8 @@ export function AdminProjectsBoard() {
 
   useEffect(() => { fetchBoard(); }, [fetchBoard]);
 
-  /* Combined + sorted items */
   type UnconfigItem = { kind: "unconfigured"; row: SheetRow };
-  type DbItem       = { kind: "db"; project: DbProject; dbStatus: DbStatus };
+  type DbItem = { kind: "db"; project: DbProject; dbStatus: DbStatus };
   const allItems: Array<UnconfigItem | DbItem> = [
     ...(data?.unconfiguredRows ?? []).map(row => ({ kind: "unconfigured" as const, row })),
     ...(data?.projects ?? []).map(project => ({ kind: "db" as const, project, dbStatus: getDbStatus(project) })),
@@ -103,14 +180,13 @@ export function AdminProjectsBoard() {
   );
 
   const counts: Record<StatusFilter, number> = {
-    all:           allItems.length,
-    unconfigured:  allItems.filter(i => i.kind === "unconfigured").length,
-    active:        allItems.filter(i => i.kind === "db" && i.dbStatus === "active").length,
-    in_progress:   allItems.filter(i => i.kind === "db" && i.dbStatus === "in_progress").length,
-    completed:     allItems.filter(i => i.kind === "db" && i.dbStatus === "completed").length,
+    all:          allItems.length,
+    unconfigured: allItems.filter(i => i.kind === "unconfigured").length,
+    active:       allItems.filter(i => i.kind === "db" && i.dbStatus === "active").length,
+    in_progress:  allItems.filter(i => i.kind === "db" && i.dbStatus === "in_progress").length,
+    completed:    allItems.filter(i => i.kind === "db" && i.dbStatus === "completed").length,
   };
 
-  /* Actions */
   const handleAssign = async () => {
     if (!assignProject) return;
     setAssigning(true);
@@ -135,8 +211,7 @@ export function AdminProjectsBoard() {
     setCompleting(projectId);
     try {
       const res = await fetch(`/api/admin/projects/${projectId}/complete-project`, {
-        method: "PATCH",
-        headers: getHeaders(),
+        method: "PATCH", headers: getHeaders(),
       });
       if (!res.ok) throw new Error("Failed");
       toast({ title: "Project marked complete" });
@@ -147,15 +222,6 @@ export function AdminProjectsBoard() {
     setCompleting(null);
   };
 
-  const copyLink = (projectId: number) => {
-    const url = `${window.location.origin}/p/${projectId}`;
-    navigator.clipboard.writeText(url).then(() =>
-      toast({ title: "Public link copied" })
-    );
-  };
-
-  /* ── Render ── */
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -165,23 +231,21 @@ export function AdminProjectsBoard() {
   }
 
   return (
-    <div className="p-6 max-w-5xl mx-auto">
-      {/* Page header */}
+    <div className="p-8">
+      {/* Header */}
       <div className="mb-7">
         <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-        <p className="text-sm text-muted-foreground mt-1">Manage your 3D modeling project pipeline</p>
+        <p className="text-sm text-muted-foreground mt-1">Your 3D modeling pipeline</p>
       </div>
 
       {/* Filter tabs */}
-      <div className="flex items-center gap-1 mb-5 flex-wrap">
+      <div className="flex items-center gap-1 mb-7 flex-wrap">
         {(["all", "unconfigured", "active", "in_progress", "completed"] as StatusFilter[]).map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              filter === f
-                ? "bg-secondary text-foreground"
-                : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
+              filter === f ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground hover:bg-secondary/60"
             }`}
           >
             {f === "unconfigured" && counts.unconfigured > 0 && (
@@ -193,142 +257,63 @@ export function AdminProjectsBoard() {
         ))}
       </div>
 
-      {/* Column headers */}
-      {filtered.length > 0 && (
-        <div className="grid grid-cols-[1fr_120px_60px_120px_180px] gap-4 px-4 mb-2">
-          <ColHead>Name</ColHead>
-          <ColHead>Status</ColHead>
-          <ColHead className="text-right">Pay</ColHead>
-          <ColHead className="text-center">Assigned</ColHead>
-          <ColHead className="text-right">Actions</ColHead>
-        </div>
-      )}
+      {/* Card grid */}
+      {filtered.length === 0 ? (
+        <div className="text-center py-16 text-muted-foreground text-sm">No projects in this category</div>
+      ) : (
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+          {filtered.map((item, i) => {
+            if (item.kind === "unconfigured") {
+              const { row } = item;
+              return (
+                <ProjectCard
+                  key={`unc-${row.product_name}-${i}`}
+                  heroImage={getSheetHeroImage(row)}
+                  name={row.product_name}
+                  status="unconfigured"
+                  sub={row.Payout ? `$${row.Payout}` : undefined}
+                  href={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
+                  actionLabel="Configure"
+                  actionIcon={<Settings className="w-3 h-3" />}
+                />
+              );
+            }
 
-      {/* Project rows */}
-      <div className="space-y-1.5">
-        {filtered.length === 0 && (
-          <div className="text-center py-16 text-muted-foreground text-sm">
-            No projects in this category
-          </div>
-        )}
-
-        {filtered.map((item, i) => {
-          /* ── Unconfigured sheet row ── */
-          if (item.kind === "unconfigured") {
-            const { row } = item;
+            const { project, dbStatus } = item;
             return (
-              <div
-                key={`unc-${row.product_name}-${i}`}
-                className="grid grid-cols-[1fr_120px_60px_120px_180px] gap-4 items-center px-4 py-3.5 rounded-xl bg-card border border-border"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{row.product_name}</p>
-                  {row.Tags && <p className="text-xs text-muted-foreground mt-0.5 truncate">{row.Tags}</p>}
-                </div>
-                <StatusPill status="unconfigured" />
-                <span className="text-sm font-semibold text-right">
-                  {row.Payout ? `$${row.Payout}` : "—"}
-                </span>
-                <span className="text-sm text-muted-foreground text-center">—</span>
-                <div className="flex justify-end">
-                  <Link href={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}>
-                    <Button size="sm" variant="outline" className="h-8 text-xs gap-1.5">
-                      <Settings className="w-3 h-3" />Configure Brief
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            );
-          }
-
-          /* ── DB project row ── */
-          const { project, dbStatus } = item;
-          return (
-            <div
-              key={`db-${project.id}`}
-              className="grid grid-cols-[1fr_120px_60px_120px_180px] gap-4 items-center px-4 py-3.5 rounded-xl bg-card border border-border"
-            >
-              <div className="min-w-0">
-                <Link href={`/admin/projects/${project.id}`}>
-                  <p className="text-sm font-medium truncate hover:text-blue-400 transition-colors cursor-pointer">
-                    {project.title}
-                  </p>
-                </Link>
-              </div>
-              <StatusPill status={dbStatus} />
-              <span className="text-sm font-semibold text-right">${project.price}</span>
-              <span className="text-sm text-muted-foreground text-center truncate">
-                {project.claimedByName ?? "—"}
-              </span>
-              <div className="flex items-center justify-end gap-1">
-                {dbStatus === "active" && (
-                  <>
-                    <button
-                      onClick={() => copyLink(project.id)}
-                      title="Copy public link"
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                    >
-                      <Copy className="w-3.5 h-3.5" />
-                    </button>
-                    <a
-                      href={`/p/${project.id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title="Open public link"
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-xs gap-1.5"
-                      onClick={() => {
+              <ProjectCard
+                key={`db-${project.id}`}
+                heroImage={getProjectHeroImage(project)}
+                name={project.title}
+                status={dbStatus}
+                sub={project.claimedByName ?? `$${project.price}`}
+                href={`/admin/projects/${project.id}`}
+                onActionClick={
+                  dbStatus === "active"
+                    ? (e) => {
+                        e.preventDefault();
                         setAssignProject(project);
                         setAssignMode("worker");
                         setSelectedWorkerId("");
                         setCustomName("");
-                      }}
-                    >
-                      <UserPlus className="w-3 h-3" />Assign
-                    </Button>
-                  </>
-                )}
-                {dbStatus === "in_progress" && (
-                  <>
-                    <Link href={`/admin/projects/${project.id}`}>
-                      <Button size="sm" variant="ghost" className="h-8 text-xs">View</Button>
-                    </Link>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-8 text-xs gap-1.5 border-emerald-800/50 text-emerald-400 hover:bg-emerald-900/20 hover:border-emerald-700"
-                      onClick={() => handleComplete(project.id)}
-                      disabled={completing === project.id}
-                    >
-                      <CheckCheck className="w-3 h-3" />
-                      {completing === project.id ? "…" : "Complete"}
-                    </Button>
-                  </>
-                )}
-                {dbStatus === "completed" && (
-                  <Link href={`/admin/projects/${project.id}`}>
-                    <Button size="sm" variant="ghost" className="h-8 text-xs">View</Button>
-                  </Link>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Unconfigured info banner */}
-      {counts.unconfigured > 0 && filter === "all" && (
-        <div className="mt-6 flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-950/20 border border-amber-800/30">
-          <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-          <p className="text-sm text-amber-300/80 leading-relaxed">
-            <span className="font-semibold text-amber-300">{counts.unconfigured} project{counts.unconfigured !== 1 ? "s" : ""}</span> from the Google Sheet {counts.unconfigured !== 1 ? "are" : "is"} not yet configured. Click <strong>Configure Brief</strong> to set up the template and publish.
-          </p>
+                      }
+                    : dbStatus === "in_progress"
+                    ? (e) => { e.preventDefault(); handleComplete(project.id); }
+                    : undefined
+                }
+                actionLabel={
+                  dbStatus === "active" ? "Assign Worker"
+                  : dbStatus === "in_progress" ? (completing === project.id ? "…" : "Mark Complete")
+                  : undefined
+                }
+                actionIcon={
+                  dbStatus === "active" ? <UserPlus className="w-3 h-3" />
+                  : dbStatus === "in_progress" ? <CheckCheck className="w-3 h-3" />
+                  : undefined
+                }
+              />
+            );
+          })}
         </div>
       )}
 
@@ -340,37 +325,25 @@ export function AdminProjectsBoard() {
           </DialogHeader>
           <div className="py-1 space-y-4">
             <p className="text-sm text-muted-foreground truncate">{assignProject?.title}</p>
-
-            {/* Mode toggle */}
             <div className="flex gap-2">
               {(["worker", "custom"] as const).map(m => (
                 <button
                   key={m}
                   onClick={() => setAssignMode(m)}
                   className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors border ${
-                    assignMode === m
-                      ? "border-foreground/30 bg-secondary text-foreground"
-                      : "border-border text-muted-foreground hover:text-foreground"
+                    assignMode === m ? "border-foreground/30 bg-secondary text-foreground" : "border-border text-muted-foreground hover:text-foreground"
                   }`}
                 >
                   {m === "worker" ? "Registered Worker" : "Custom Name"}
                 </button>
               ))}
             </div>
-
             {assignMode === "worker" ? (
               <Select value={selectedWorkerId} onValueChange={setSelectedWorkerId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a worker…" />
-                </SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select a worker…" /></SelectTrigger>
                 <SelectContent>
-                  {(data?.workers ?? []).length === 0 && (
-                    <SelectItem value="__none__" disabled>No workers available</SelectItem>
-                  )}
                   {(data?.workers ?? []).map(w => (
-                    <SelectItem key={w.id} value={w.id}>
-                      {w.name} — <span className="text-muted-foreground">{w.email}</span>
-                    </SelectItem>
+                    <SelectItem key={w.id} value={w.id}>{w.name} — {w.email}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>

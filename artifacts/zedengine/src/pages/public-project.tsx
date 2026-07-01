@@ -4,6 +4,42 @@ import { ProjectTemplateBrief, type TemplateDraft } from "@/components/project-b
 
 type PublicData = { project: any; templateData: TemplateDraft | null };
 
+/* ─── Image gallery (desktop left column) ────────────────────────────────── */
+
+function ImageGallery({ images, alt }: { images: string[]; alt: string }) {
+  const [activeIdx, setActiveIdx] = useState(0);
+  const activeImg = images[Math.min(activeIdx, images.length - 1)];
+
+  return (
+    <div className="flex flex-col gap-3 h-full">
+      <div className="flex-1 min-h-0 rounded-2xl overflow-hidden bg-zinc-900">
+        {activeImg ? (
+          <img src={activeImg} alt={alt} className="w-full h-full object-cover" />
+        ) : (
+          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-sm">No image</div>
+        )}
+      </div>
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto pb-0.5 shrink-0">
+          {images.map((img, i) => (
+            <button
+              key={i}
+              onClick={() => setActiveIdx(i)}
+              className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 transition-colors ${
+                activeIdx === i ? "border-foreground/60" : "border-border hover:border-foreground/30"
+              }`}
+            >
+              <img src={img} alt="" className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ─── Main page ──────────────────────────────────────────────────────────── */
+
 export function PublicProjectPage() {
   const params = useParams<{ id: string }>();
   const projectId = Number(params.id);
@@ -12,16 +48,16 @@ export function PublicProjectPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    document.documentElement.classList.add("dark");
+  }, []);
+
+  useEffect(() => {
     if (!projectId) { setError("Invalid project"); setLoading(false); return; }
     fetch(`/api/public/project/${projectId}`)
       .then(r => r.ok ? r.json() : r.json().then((e: any) => Promise.reject(e.error ?? "Not found")))
       .then((d: PublicData) => { setData(d); setLoading(false); })
       .catch((e: unknown) => { setError(typeof e === "string" ? e : "Project not found"); setLoading(false); });
   }, [projectId]);
-
-  useEffect(() => {
-    document.documentElement.classList.add("dark");
-  }, []);
 
   if (loading) {
     return (
@@ -34,24 +70,25 @@ export function PublicProjectPage() {
   if (error || !data) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-background gap-3">
-        <p className="text-lg font-medium">Project not found</p>
+        <p className="text-lg font-semibold">Project not found</p>
         <p className="text-sm text-muted-foreground">{error ?? "This link may be invalid or expired."}</p>
       </div>
     );
   }
 
   const { project, templateData } = data;
-  const fallbackImages = [
+  const allImages: string[] = [
+    ...((templateData as any)?.images ?? []).filter(Boolean),
     ...(project.coverImage ? [project.coverImage] : []),
     ...(project.referenceImages ?? []),
-  ];
+  ].filter((v: string, i: number, a: string[]) => a.indexOf(v) === i); // deduplicate
 
   return (
     <div className="min-h-screen bg-background text-foreground">
-      {/* Sticky header bar */}
-      <div className="sticky top-0 z-10 border-b border-border bg-background/90 backdrop-blur-sm">
-        <div className="max-w-2xl mx-auto px-6 h-14 flex items-center justify-between">
-          <span className="text-sm font-bold tracking-tight text-foreground/80">ZEDENGINE</span>
+      {/* Sticky top bar */}
+      <div className="sticky top-0 z-20 border-b border-border bg-background/90 backdrop-blur-sm">
+        <div className="px-6 lg:px-10 h-14 flex items-center justify-between">
+          <span className="text-sm font-bold tracking-widest text-foreground/70">ZEDENGINE</span>
           <div className="flex items-baseline gap-2">
             <span className="text-lg font-bold">${project.price}</span>
             <span className="text-xs text-muted-foreground">fixed payout</span>
@@ -59,21 +96,56 @@ export function PublicProjectPage() {
         </div>
       </div>
 
-      {/* Content */}
-      <div className="max-w-2xl mx-auto px-6 py-10">
-        <div className="mb-8">
-          <p className="text-xs text-muted-foreground mb-1.5 font-medium uppercase tracking-widest">
-            3D Modeling Project
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight">{project.title}</h1>
+      {/* Body */}
+      <div className="lg:grid lg:grid-cols-2" style={{ minHeight: "calc(100vh - 3.5rem)" }}>
+        {/* LEFT — sticky image gallery (desktop only) */}
+        <div className="hidden lg:block sticky top-14 self-start" style={{ height: "calc(100vh - 3.5rem)" }}>
+          <div className="h-full p-8 pr-6">
+            {allImages.length > 0 ? (
+              <ImageGallery images={allImages} alt={project.title} />
+            ) : (
+              <div className="h-full rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
+                No images
+              </div>
+            )}
+          </div>
         </div>
 
-        <ProjectTemplateBrief
-          projectId={projectId}
-          project={project}
-          fallbackImages={fallbackImages}
-          externalTemplateData={templateData}
-        />
+        {/* RIGHT — scrollable info */}
+        <div className="lg:border-l border-border">
+          {/* Mobile image (full-width, no gallery) */}
+          {allImages.length > 0 && (
+            <div className="lg:hidden">
+              <div className="aspect-[4/3] bg-zinc-900 overflow-hidden">
+                <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
+              </div>
+            </div>
+          )}
+
+          <div className="px-6 py-10 lg:px-12 lg:py-12">
+            {/* Title + price */}
+            <div className="mb-8 pb-6 border-b border-border">
+              <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-widest">
+                3D Modeling Project
+              </p>
+              <h1 className="text-3xl font-bold tracking-tight leading-tight mb-4">
+                {project.title}
+              </h1>
+              <div className="flex items-baseline gap-2">
+                <span className="text-2xl font-bold">${project.price}</span>
+                <span className="text-sm text-muted-foreground">fixed payout</span>
+              </div>
+            </div>
+
+            {/* Brief (images suppressed — shown in left column) */}
+            <ProjectTemplateBrief
+              projectId={projectId}
+              project={project}
+              hideImages={true}
+              externalTemplateData={templateData}
+            />
+          </div>
+        </div>
       </div>
     </div>
   );
