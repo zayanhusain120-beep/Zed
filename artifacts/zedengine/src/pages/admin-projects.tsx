@@ -133,19 +133,9 @@ function ProjectCard({
             <div className="absolute top-2.5 left-2.5">
               <StatusChip status={status} />
             </div>
-            {/* Select checkbox — shows on hover or when active */}
-            {onToggleSelect && (
-              <button
-                onClick={e => { e.stopPropagation(); e.preventDefault(); onToggleSelect(); }}
-                className={`absolute bottom-2.5 right-2.5 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all ${
-                  selected
-                    ? "bg-foreground border-foreground opacity-100"
-                    : "bg-black/50 border-white/40 opacity-0 group-hover:opacity-100"
-                } ${selectionActive ? "opacity-100" : ""}`}
-                title={selected ? "Deselect" : "Select"}
-              >
-                {selected && <span className="w-2 h-2 rounded-full bg-background" />}
-              </button>
+            {/* Selected ring indicator */}
+            {selectionActive && selected && (
+              <div className="absolute inset-0 ring-2 ring-inset ring-foreground rounded-2xl pointer-events-none" />
             )}
             {/* Public link button (top-right) */}
             {publicHref && !selectionActive && (
@@ -218,6 +208,7 @@ export function AdminProjectsBoard() {
   const [assigning, setAssigning] = useState(false);
   const [completing, setCompleting] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [selectionMode, setSelectionMode] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
 
   const toggleSelect = (id: number) => {
@@ -228,7 +219,7 @@ export function AdminProjectsBoard() {
     });
   };
 
-  const clearSelection = () => setSelectedIds(new Set());
+  const clearSelection = () => { setSelectedIds(new Set()); setSelectionMode(false); };
 
   const fetchBoard = useCallback(async () => {
     try {
@@ -351,23 +342,34 @@ export function AdminProjectsBoard() {
           <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
           <p className="text-sm text-muted-foreground mt-1">Your 3D modeling pipeline</p>
         </div>
-        {selectedIds.size > 0 && (
-          <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          {selectionMode ? (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={clearSelection}
+                className="px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-foreground transition-colors"
+              >
+                Cancel
+              </button>
+              {selectedIds.size > 0 && (
+                <button
+                  onClick={handleDeleteSelected}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20 transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete {selectedIds.size}
+                </button>
+              )}
+            </div>
+          ) : (
             <button
-              onClick={clearSelection}
-              className="px-3 py-1.5 rounded-lg text-sm text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => setSelectionMode(true)}
+              className="px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground border border-border hover:text-foreground hover:bg-secondary/60 transition-colors"
             >
-              Cancel
+              Select
             </button>
-            <button
-              onClick={handleDeleteSelected}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-destructive/10 text-destructive border border-destructive/20 hover:bg-destructive/20 transition-colors"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete {selectedIds.size}
-            </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Filter tabs + sort */}
@@ -431,10 +433,10 @@ export function AdminProjectsBoard() {
                 daysAgo={daysSince(project.createdAt)}
                 href={`/admin/projects/${project.id}`}
                 publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
-                onDelete={() => handleDeleteProject(project.id)}
+                onDelete={selectionMode ? undefined : () => handleDeleteProject(project.id)}
                 selected={selectedIds.has(project.id)}
                 onToggleSelect={() => toggleSelect(project.id)}
-                selectionActive={selectedIds.size > 0}
+                selectionActive={selectionMode}
                 onActionClick={
                   dbStatus === "active"
                     ? (e) => {
