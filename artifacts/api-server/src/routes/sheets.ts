@@ -416,6 +416,17 @@ router.patch("/admin/projects/:id/complete-project", requireAdmin, async (req, r
   }
 });
 
+// DELETE /api/admin/reset-all-projects — delete all DB projects and bust the sheet cache
+router.delete("/admin/reset-all-projects", requireAdmin, async (req: any, res): Promise<void> => {
+  try {
+    await db.delete(projectsTable);
+    cache = null;
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // GET /api/public/project/:id — no auth required
 router.get("/public/project/:id", async (req, res): Promise<void> => {
   try {

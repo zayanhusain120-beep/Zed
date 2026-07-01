@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2, ArrowUpDown } from "lucide-react";
+import { Settings, UserPlus, CheckCheck, ExternalLink, Trash2, ArrowUpDown, LayoutGrid, LayoutList, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -183,6 +183,54 @@ function PlaceholderIcon() {
   );
 }
 
+/* ─── List row ───────────────────────────────────────────────────────────── */
+
+function ProjectListRow({
+  heroImage, name, status, daysAgo, href, publicHref,
+  selected, onToggleSelect, selectionActive,
+}: {
+  heroImage: string | null; name: string; status: "unconfigured" | DbStatus;
+  daysAgo?: string; href: string; publicHref?: string;
+  selected?: boolean; onToggleSelect?: () => void; selectionActive?: boolean;
+}) {
+  const handleClick = (e: React.MouseEvent) => {
+    if (selectionActive && onToggleSelect) { e.preventDefault(); onToggleSelect(); }
+  };
+  return (
+    <Link href={selectionActive ? "#" : href}>
+      <div
+        onClick={handleClick}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors border ${
+          selected ? "border-foreground/40 bg-secondary/60" : "border-transparent hover:bg-secondary/40"
+        }`}
+      >
+        {selectionActive && (
+          <div className={`w-4 h-4 rounded border-2 shrink-0 transition-colors ${selected ? "bg-foreground border-foreground" : "border-zinc-600"}`} />
+        )}
+        <div className="w-9 h-9 rounded-lg overflow-hidden bg-zinc-800 shrink-0">
+          {heroImage
+            ? <img src={heroImage} alt="" className="w-full h-full object-cover" />
+            : <div className="w-full h-full flex items-center justify-center text-zinc-700">
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="8.5" cy="8.5" r="1.5" /><path d="M21 15l-5-5L5 21" />
+                </svg>
+              </div>
+          }
+        </div>
+        <StatusChip status={status} />
+        <span className="flex-1 text-sm font-medium truncate">{name}</span>
+        {daysAgo && <span className="text-[11px] text-muted-foreground shrink-0">{daysAgo}</span>}
+        {publicHref && !selectionActive && (
+          <a href={publicHref} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors shrink-0">
+            <ExternalLink className="w-3.5 h-3.5" />
+          </a>
+        )}
+      </div>
+    </Link>
+  );
+}
+
 /* ─── Main page ──────────────────────────────────────────────────────────── */
 
 export function AdminProjectsBoard() {
@@ -199,6 +247,10 @@ export function AdminProjectsBoard() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
   const [sortOrder, setSortOrder] = useState<"newest" | "oldest">("newest");
+  const [viewMode, setViewMode] = useState<"cards" | "list">("cards");
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [resetting, setResetting] = useState(false);
 
   const toggleSelect = (id: number) => {
     setSelectedIds(prev => {
@@ -315,6 +367,22 @@ export function AdminProjectsBoard() {
     setCompleting(null);
   };
 
+  const handleReset = async () => {
+    if (resetCode !== "2006") { toast({ title: "Incorrect code", variant: "destructive" }); return; }
+    setResetting(true);
+    try {
+      const res = await fetch("/api/admin/reset-all-projects", { method: "DELETE", headers: getHeaders() });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "All projects deleted — re-importing from sheet" });
+      setResetOpen(false);
+      setResetCode("");
+      fetchBoard();
+    } catch {
+      toast({ title: "Reset failed", variant: "destructive" });
+    }
+    setResetting(false);
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -380,20 +448,29 @@ export function AdminProjectsBoard() {
             </button>
           ))}
         </div>
-        <button
-          onClick={() => setSortOrder(s => s === "newest" ? "oldest" : "newest")}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors shrink-0"
-          title="Toggle sort order"
-        >
-          <ArrowUpDown className="w-3.5 h-3.5" />
-          {sortOrder === "newest" ? "Newest" : "Oldest"}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setSortOrder(s => s === "newest" ? "oldest" : "newest")}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+            title="Toggle sort order"
+          >
+            <ArrowUpDown className="w-3.5 h-3.5" />
+            {sortOrder === "newest" ? "Newest" : "Oldest"}
+          </button>
+          <button
+            onClick={() => setViewMode(v => v === "cards" ? "list" : "cards")}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/60 transition-colors"
+            title="Toggle view"
+          >
+            {viewMode === "cards" ? <LayoutList className="w-3.5 h-3.5" /> : <LayoutGrid className="w-3.5 h-3.5" />}
+          </button>
+        </div>
       </div>
 
-      {/* Card grid */}
+      {/* Content */}
       {filtered.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground text-sm">No projects in this category</div>
-      ) : (
+      ) : viewMode === "cards" ? (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
           {filtered.map((item, i) => {
             if (item.kind === "unconfigured") {
@@ -411,7 +488,6 @@ export function AdminProjectsBoard() {
                 />
               );
             }
-
             const { project, dbStatus } = item;
             return (
               <ProjectCard
@@ -427,32 +503,63 @@ export function AdminProjectsBoard() {
                 selectionActive={selectionMode}
                 onActionClick={
                   dbStatus === "active"
-                    ? (e) => {
-                        e.preventDefault();
-                        setAssignProject(project);
-                        setAssignMode("worker");
-                        setSelectedWorkerId("");
-                        setCustomName("");
-                      }
+                    ? (e) => { e.preventDefault(); setAssignProject(project); setAssignMode("worker"); setSelectedWorkerId(""); setCustomName(""); }
                     : dbStatus === "in_progress"
                     ? (e) => { e.preventDefault(); handleComplete(project.id); }
                     : undefined
                 }
-                actionLabel={
-                  dbStatus === "active" ? "Assign Worker"
-                  : dbStatus === "in_progress" ? (completing === project.id ? "…" : "Mark Complete")
-                  : undefined
-                }
-                actionIcon={
-                  dbStatus === "active" ? <UserPlus className="w-3 h-3" />
-                  : dbStatus === "in_progress" ? <CheckCheck className="w-3 h-3" />
-                  : undefined
-                }
+                actionLabel={dbStatus === "active" ? "Assign Worker" : dbStatus === "in_progress" ? (completing === project.id ? "…" : "Mark Complete") : undefined}
+                actionIcon={dbStatus === "active" ? <UserPlus className="w-3 h-3" /> : dbStatus === "in_progress" ? <CheckCheck className="w-3 h-3" /> : undefined}
+              />
+            );
+          })}
+        </div>
+      ) : (
+        /* List view */
+        <div className="space-y-1">
+          {filtered.map((item, i) => {
+            if (item.kind === "unconfigured") {
+              const { row } = item;
+              return (
+                <ProjectListRow
+                  key={`unc-${row.product_name}-${i}`}
+                  heroImage={getSheetHeroImage(row)}
+                  name={row.product_name}
+                  status="unconfigured"
+                  daysAgo={daysSince(row["Date Created"])}
+                  href={`/admin/catalog/${encodeURIComponent(row.product_name)}/configure`}
+                />
+              );
+            }
+            const { project, dbStatus } = item;
+            return (
+              <ProjectListRow
+                key={`db-${project.id}`}
+                heroImage={getProjectHeroImage(project)}
+                name={project.title}
+                status={dbStatus}
+                daysAgo={daysSince(data?.sheetDates?.[project.title] ?? project.createdAt)}
+                href={`/admin/projects/${project.id}`}
+                publicHref={dbStatus === "active" ? `/p/${project.id}` : undefined}
+                selected={selectedIds.has(project.id)}
+                onToggleSelect={() => toggleSelect(project.id)}
+                selectionActive={selectionMode}
               />
             );
           })}
         </div>
       )}
+
+      {/* Reset button */}
+      <div className="mt-16 pt-8 border-t border-border flex justify-end">
+        <button
+          onClick={() => { setResetCode(""); setResetOpen(true); }}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-600 hover:text-destructive hover:bg-destructive/5 border border-transparent hover:border-destructive/20 transition-colors"
+        >
+          <RotateCcw className="w-3 h-3" />
+          Reset all projects
+        </button>
+      </div>
 
       {/* Assign Dialog */}
       <Dialog open={!!assignProject} onOpenChange={open => !open && setAssignProject(null)}>
@@ -500,6 +607,34 @@ export function AdminProjectsBoard() {
               disabled={assigning || (assignMode === "worker" ? !selectedWorkerId : !customName.trim())}
             >
               {assigning ? "Assigning…" : "Assign"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reset Dialog */}
+      <Dialog open={resetOpen} onOpenChange={open => { if (!open) { setResetOpen(false); setResetCode(""); } }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Reset All Projects</DialogTitle>
+          </DialogHeader>
+          <div className="py-1 space-y-4">
+            <p className="text-sm text-muted-foreground">This will permanently delete all projects and re-import them from the Google Sheet as unconfigured. Enter code <span className="font-mono font-bold text-foreground">2006</span> to confirm.</p>
+            <Input
+              placeholder="Enter code…"
+              value={resetCode}
+              onChange={e => setResetCode(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleReset()}
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="ghost" onClick={() => { setResetOpen(false); setResetCode(""); }}>Cancel</Button>
+            <Button
+              variant="destructive"
+              onClick={handleReset}
+              disabled={resetting || resetCode !== "2006"}
+            >
+              {resetting ? "Resetting…" : "Reset All"}
             </Button>
           </DialogFooter>
         </DialogContent>

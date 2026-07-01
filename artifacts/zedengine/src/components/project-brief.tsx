@@ -180,7 +180,7 @@ export function ProjectTemplateBrief({
   if (draft.complexityRating) {
     const rating = Number(draft.complexityRating);
     sections.push(
-      <section key="complexity" className="space-y-3 pt-2">
+      <section key="complexity" className="space-y-3">
         <SectionTitle>Complexity Rating</SectionTitle>
         <div className="flex items-center gap-3">
           <div className="flex gap-1">
