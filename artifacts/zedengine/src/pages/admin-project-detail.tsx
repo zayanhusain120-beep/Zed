@@ -241,12 +241,11 @@ export function AdminProjectDetail() {
   /* ── Shared header ── */
   const SharedHeader = (
     <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-2">
-      <button
-        onClick={() => window.history.back()}
-        className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0"
-      >
-        <ArrowLeft className="w-4 h-4" />
-      </button>
+      <Link href="/admin/projects">
+        <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0">
+          <ArrowLeft className="w-4 h-4" />
+        </button>
+      </Link>
       <div className="flex-1 min-w-0">
         <p className="text-[13px] font-semibold truncate">{project.title}</p>
       </div>
