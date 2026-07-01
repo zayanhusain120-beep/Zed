@@ -557,7 +557,7 @@ export function AdminProjectTemplatePage() {
     <div className="h-full flex flex-col">
       {/* Sticky header */}
       <div className="sticky top-0 z-10 bg-background/90 backdrop-blur border-b border-border px-6 py-3 flex items-center gap-3">
-        <Link href={`/admin/catalog/${key}`}>
+        <Link href="/admin/projects">
           <button className="p-1.5 text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-secondary shrink-0">
             <ArrowLeft className="w-4 h-4" />
           </button>
