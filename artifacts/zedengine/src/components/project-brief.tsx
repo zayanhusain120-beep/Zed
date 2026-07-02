@@ -354,6 +354,10 @@ export function ProjectTemplateBrief({
             </li>
           ))}
         </ul>
+        <LinkButton
+          url="https://drive.google.com/drive/folders/1APZFnOuAr5GrMXtYwswY6tGznDw7ZVWO?usp=share_link"
+          label="Open Reference Folder"
+        />
       </section>
     );
   }
