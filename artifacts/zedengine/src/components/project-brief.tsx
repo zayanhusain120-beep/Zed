@@ -163,7 +163,7 @@ export function ProjectTemplateBrief({
   const images = (draft.images ?? []).filter(Boolean);
   const allImages = images.length > 0 ? images : (fallbackImages ?? []);
   const location = [draft.locationCity, draft.locationState].filter(Boolean).join(", ");
-  const lightTypeLabel = draft.lightType === "special" ? "Special Light Unit" : "Standard 'spark' Base";
+  const lightTypeLabel = draft.lightType === "special" ? "Special Light Unit" : "Standard Base";
   const earthCoords = (draft.coordinates ?? "").trim().replace(/\s+/g, "");
   const earthUrl = earthCoords ? `https://earth.google.com/web/search/${earthCoords}` : "";
   const googleQuery = [draft.buildingName, draft.locationCity, draft.locationState].filter(Boolean).join(" ");

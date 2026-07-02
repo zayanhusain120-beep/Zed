@@ -167,7 +167,7 @@ router.post("/admin/project-templates/:productName/publish", requireAdmin, async
       .map((t: any) => t.label)
       .join(", ");
 
-    const lightTypeLabel = d.lightType === "special" ? "Special Light Unit" : "Standard 'spark' Base";
+    const lightTypeLabel = d.lightType === "special" ? "Special Light Unit" : "Standard Base";
 
     // Build description (summary block)
     let description = `SUMMARY\n`;

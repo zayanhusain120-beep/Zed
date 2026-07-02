@@ -633,7 +633,7 @@ export function AdminProjectTemplatePage() {
           <Section title="Summary">
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <FieldLabel>Building Name</FieldLabel>
+                <FieldLabel>Project Title</FieldLabel>
                 <Input
                   value={draft.buildingName}
                   onChange={e => set("buildingName", e.target.value)}
@@ -675,7 +675,7 @@ export function AdminProjectTemplatePage() {
                   onChange={e => set("lightType", e.target.value as "standard" | "special")}
                   className="h-9 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-sm px-3 pr-8 text-foreground"
                 >
-                  <option value="standard">Standard 'spark' Base</option>
+                  <option value="standard">Standard Base</option>
                   <option value="special">Special Light Unit</option>
                 </select>
               </div>

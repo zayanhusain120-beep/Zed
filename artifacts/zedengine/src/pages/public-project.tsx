@@ -129,8 +129,13 @@ export function PublicProjectPage() {
           <div className="px-6 py-10 lg:px-12 lg:py-12">
             {/* Title + price */}
             <div className="mb-8 pb-6 border-b border-border">
+              {(templateData as any)?.projectType === "building_lamp" && (
+                <p className="text-xs font-bold tracking-widest text-foreground/50 uppercase mb-2">
+                  Standard Building Lamp Workflow
+                </p>
+              )}
               <h1 className="text-3xl font-bold tracking-tight leading-tight mb-4">
-                {project.title}
+                {(templateData as any)?.buildingName?.trim() || project.title}
               </h1>
               <div className="flex items-baseline gap-2">
                 <span className="text-2xl font-bold">${project.price}</span>
