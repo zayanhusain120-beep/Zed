@@ -937,7 +937,7 @@ export function AdminProjectTemplatePage() {
               <div className="space-y-3 pt-1">
                 {draft.notePhoto && (
                   <div className="relative w-full rounded-xl overflow-hidden border border-zinc-700/60 bg-zinc-800">
-                    <img src={draft.notePhoto} alt="Note photo" className="w-full max-h-48 object-cover" />
+                    <img src={draft.notePhoto} alt="Note photo" className="w-auto max-h-64 max-w-full mx-auto block" />
                     <button
                       onClick={() => set("notePhoto", "")}
                       className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white hover:bg-red-500/80 transition-colors"

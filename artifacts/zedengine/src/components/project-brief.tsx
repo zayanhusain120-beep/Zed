@@ -332,7 +332,7 @@ export function ProjectTemplateBrief({
         <SectionTitle>Additional Notes</SectionTitle>
         {draft.notePhoto && (
           <div className="rounded-xl overflow-hidden border border-border">
-            <img src={draft.notePhoto} alt="Note reference" className="w-full max-h-64 object-cover" />
+            <img src={draft.notePhoto} alt="Note reference" className="w-auto max-h-64 max-w-full mx-auto block" />
           </div>
         )}
         {notes.length > 0 && (
