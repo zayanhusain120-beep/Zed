@@ -29,6 +29,7 @@ export type TemplateDraft = {
   additionalPhotoRefs?: string[];
   hasNotes?: boolean;
   notes?: NoteEntry[];
+  notePhoto?: string;
   generalRequirements?: string[];
   complexityRating?: string;
 };
@@ -325,18 +326,25 @@ export function ProjectTemplateBrief({
   );
 
   /* Additional Notes */
-  if (draft.hasNotes && notes.length > 0) {
+  if (draft.hasNotes && (notes.length > 0 || draft.notePhoto)) {
     sections.push(
       <section key="notes" className="space-y-4">
         <SectionTitle>Additional Notes</SectionTitle>
-        <div className="space-y-4">
-          {notes.map((note, i) => (
-            <div key={i} className="space-y-1">
-              <p className="text-sm font-semibold">{note.category}</p>
-              <p className="text-sm text-muted-foreground leading-relaxed">{note.text}</p>
-            </div>
-          ))}
-        </div>
+        {draft.notePhoto && (
+          <div className="rounded-xl overflow-hidden border border-border">
+            <img src={draft.notePhoto} alt="Note reference" className="w-full max-h-64 object-cover" />
+          </div>
+        )}
+        {notes.length > 0 && (
+          <div className="space-y-4">
+            {notes.map((note, i) => (
+              <div key={i} className="space-y-1">
+                <p className="text-sm font-semibold">{note.category}</p>
+                <p className="text-sm text-muted-foreground leading-relaxed">{note.text}</p>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     );
   }

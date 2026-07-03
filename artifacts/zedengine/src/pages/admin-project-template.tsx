@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useLocation, Link } from "wouter";
 import {
-  ArrowLeft, Plus, X, ExternalLink, Trash2, AlertTriangle, Save, Rocket, Edit2, Check,
+  ArrowLeft, Plus, X, ExternalLink, Trash2, AlertTriangle, Save, Rocket, Edit2, Check, ImagePlus,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,6 +38,7 @@ type Draft = {
   notes: NoteEntry[];
   generalRequirements: string[];
   complexityRating: string;
+  notePhoto: string;
 };
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
@@ -79,6 +80,19 @@ const DEFAULT_REQUIREMENTS = [
 ];
 
 const gid = () => Math.random().toString(36).slice(2, 9);
+
+const CUSTOM_TAGS_LS_KEY = "zedengine_custom_tags";
+function loadCustomTags(): TagDef[] {
+  try { return JSON.parse(localStorage.getItem(CUSTOM_TAGS_LS_KEY) ?? "[]"); } catch { return []; }
+}
+function saveCustomTags(tags: TagDef[]) {
+  localStorage.setItem(CUSTOM_TAGS_LS_KEY, JSON.stringify(tags));
+}
+function getAllTags(): TagDef[] {
+  const custom = loadCustomTags();
+  const customIds = new Set(custom.map(t => t.id));
+  return [...DEFAULT_TAGS.filter(t => !customIds.has(t.id)), ...custom];
+}
 
 function getHeaders(): HeadersInit {
   const role = localStorage.getItem("zedengine_role");
@@ -127,7 +141,7 @@ function buildDefaultDraft(product: any): Draft {
 
   return {
     projectType: "building_lamp",
-    tags: DEFAULT_TAGS,
+    tags: getAllTags(),
     selectedTagIds: [],
     buildingName,
     images,
@@ -148,6 +162,7 @@ function buildDefaultDraft(product: any): Draft {
     notes: [{ id: gid(), category: NOTE_CATEGORIES[0], text: "" }],
     generalRequirements: [...DEFAULT_REQUIREMENTS],
     complexityRating: "",
+    notePhoto: "",
   };
 }
 
@@ -168,6 +183,8 @@ function FieldLabel({ children }: { children: React.ReactNode }) {
 
 /* ─── Tags section ───────────────────────────────────────────────────────── */
 
+const DEFAULT_TAG_IDS = new Set(DEFAULT_TAGS.map(t => t.id));
+
 function TagsSection({
   tags, selectedTagIds, onChange,
 }: {
@@ -176,29 +193,42 @@ function TagsSection({
   onChange: (tags: TagDef[], selectedIds: string[]) => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [newLabel, setNewLabel] = useState("");
   const [addingNew, setAddingNew] = useState(false);
   const [newTagLabel, setNewTagLabel] = useState("");
   const [newTagColor, setNewTagColor] = useState("#6366f1");
 
+  // Merge draft tags with any custom tags from localStorage not already present
+  const customFromLS = loadCustomTags();
+  const localOnlyTags = customFromLS.filter(ct => !tags.some(t => t.id === ct.id));
+  const effectiveTags = [...tags, ...localOnlyTags];
+
+  const isCustom = (id: string) => !DEFAULT_TAG_IDS.has(id);
+
   const toggleSelect = (id: string) => {
+    const tagObj = effectiveTags.find(t => t.id === id);
+    const ensuredTags = tags.some(t => t.id === id) || !tagObj ? tags : [...tags, tagObj];
     const next = selectedTagIds.includes(id)
       ? selectedTagIds.filter(x => x !== id)
       : [...selectedTagIds, id];
-    onChange(tags, next);
+    onChange(ensuredTags, next);
   };
 
   const updateTag = (id: string, patch: Partial<TagDef>) => {
+    if (isCustom(id)) {
+      saveCustomTags(loadCustomTags().map(t => t.id === id ? { ...t, ...patch } : t));
+    }
     onChange(tags.map(t => t.id === id ? { ...t, ...patch } : t), selectedTagIds);
   };
 
-  const removeTag = (id: string) => {
+  const deleteCustomTag = (id: string) => {
+    saveCustomTags(loadCustomTags().filter(t => t.id !== id));
     onChange(tags.filter(t => t.id !== id), selectedTagIds.filter(x => x !== id));
   };
 
   const addTag = () => {
     if (!newTagLabel.trim()) return;
     const t: TagDef = { id: gid(), label: newTagLabel.trim(), color: newTagColor };
+    saveCustomTags([...loadCustomTags(), t]);
     onChange([...tags, t], selectedTagIds);
     setNewTagLabel("");
     setNewTagColor("#6366f1");
@@ -208,9 +238,10 @@ function TagsSection({
   return (
     <Section title="Tags">
       <div className="flex flex-wrap gap-2">
-        {tags.map(tag => {
+        {effectiveTags.map(tag => {
           const selected = selectedTagIds.includes(tag.id);
           const editing = editingId === tag.id;
+          const custom = isCustom(tag.id);
           return (
             <div key={tag.id} className="group relative">
               {editing ? (
@@ -231,17 +262,17 @@ function TagsSection({
                   <button onClick={() => setEditingId(null)} className="text-emerald-400 hover:text-emerald-300">
                     <Check className="w-3 h-3" />
                   </button>
-                  <button onClick={() => removeTag(tag.id)} className="text-red-400 hover:text-red-300">
-                    <X className="w-3 h-3" />
-                  </button>
+                  {custom && (
+                    <button onClick={() => { setEditingId(null); deleteCustomTag(tag.id); }} className="text-red-400 hover:text-red-300">
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                 </div>
               ) : (
                 <button
                   onClick={() => toggleSelect(tag.id)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all ${
-                    selected
-                      ? "opacity-100 border-white/20"
-                      : "opacity-50 border-transparent hover:opacity-75"
+                    selected ? "opacity-100 border-white/20" : "opacity-50 border-transparent hover:opacity-75"
                   }`}
                   style={{
                     backgroundColor: selected ? tag.color + "33" : tag.color + "18",
@@ -251,12 +282,22 @@ function TagsSection({
                 >
                   <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ backgroundColor: tag.color }} />
                   {tag.label}
-                  <button
-                    onClick={e => { e.stopPropagation(); setEditingId(tag.id); setNewLabel(tag.label); }}
-                    className="ml-0.5 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity"
-                  >
-                    <Edit2 className="w-2.5 h-2.5" />
-                  </button>
+                  {custom ? (
+                    <button
+                      onClick={e => { e.stopPropagation(); deleteCustomTag(tag.id); }}
+                      className="ml-0.5 opacity-60 hover:opacity-100 text-red-400 hover:text-red-300 transition-opacity"
+                      title="Delete tag"
+                    >
+                      <X className="w-2.5 h-2.5" />
+                    </button>
+                  ) : (
+                    <button
+                      onClick={e => { e.stopPropagation(); setEditingId(tag.id); }}
+                      className="ml-0.5 opacity-0 group-hover:opacity-60 hover:!opacity-100 transition-opacity"
+                    >
+                      <Edit2 className="w-2.5 h-2.5" />
+                    </button>
+                  )}
                 </button>
               )}
             </div>
@@ -894,6 +935,17 @@ export function AdminProjectTemplatePage() {
 
             {draft.hasNotes && (
               <div className="space-y-3 pt-1">
+                {draft.notePhoto && (
+                  <div className="relative w-full rounded-xl overflow-hidden border border-zinc-700/60 bg-zinc-800">
+                    <img src={draft.notePhoto} alt="Note photo" className="w-full max-h-48 object-cover" />
+                    <button
+                      onClick={() => set("notePhoto", "")}
+                      className="absolute top-2 right-2 w-6 h-6 flex items-center justify-center rounded-full bg-black/60 text-white hover:bg-red-500/80 transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                )}
                 {draft.notes.map((note, i) => (
                   <div key={note.id} className="space-y-1.5 p-3 rounded-xl bg-zinc-800/60 border border-zinc-700/60">
                     <div className="flex items-center gap-2">
@@ -928,12 +980,39 @@ export function AdminProjectTemplatePage() {
                     />
                   </div>
                 ))}
-                <button
-                  onClick={() => set("notes", [...draft.notes, { id: gid(), category: NOTE_CATEGORIES[0], text: "" }])}
-                  className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-                >
-                  <Plus className="w-3.5 h-3.5" />Add Note
-                </button>
+                <div className="flex items-center gap-3 pt-1">
+                  <button
+                    onClick={() => set("notes", [...draft.notes, { id: gid(), category: NOTE_CATEGORIES[0], text: "" }])}
+                    className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" />Add Note
+                  </button>
+                  <label className="flex items-center gap-1.5 text-xs text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer">
+                    <ImagePlus className="w-3.5 h-3.5" />
+                    {draft.notePhoto ? "Replace Photo" : "Add Photo"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async e => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const fd = new FormData();
+                        fd.append("file", file);
+                        const res = await fetch("/api/storage/public-objects/upload", {
+                          method: "POST",
+                          headers: getHeaders() as Record<string, string>,
+                          body: fd,
+                        });
+                        if (res.ok) {
+                          const { url } = await res.json();
+                          set("notePhoto", `/api${url}`);
+                        }
+                        e.target.value = "";
+                      }}
+                    />
+                  </label>
+                </div>
               </div>
             )}
           </Section>
