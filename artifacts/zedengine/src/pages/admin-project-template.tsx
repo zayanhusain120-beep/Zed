@@ -1006,7 +1006,7 @@ export function AdminProjectTemplatePage() {
                         });
                         if (res.ok) {
                           const { url } = await res.json();
-                          set("notePhoto", `/api${url}`);
+                          set("notePhoto", url);
                         }
                         e.target.value = "";
                       }}
