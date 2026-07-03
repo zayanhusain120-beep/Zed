@@ -330,11 +330,6 @@ export function ProjectTemplateBrief({
     sections.push(
       <section key="notes" className="space-y-4">
         <SectionTitle>Additional Notes</SectionTitle>
-        {draft.notePhoto && (
-          <div className="rounded-xl overflow-hidden border border-border">
-            <img src={draft.notePhoto} alt="Note reference" className="w-auto max-h-96 max-w-full mx-auto block" />
-          </div>
-        )}
         {notes.length > 0 && (
           <div className="space-y-4">
             {notes.map((note, i) => (
@@ -343,6 +338,11 @@ export function ProjectTemplateBrief({
                 <p className="text-sm text-muted-foreground leading-relaxed">{note.text}</p>
               </div>
             ))}
+          </div>
+        )}
+        {draft.notePhoto && (
+          <div className="rounded-xl overflow-hidden border border-border">
+            <img src={draft.notePhoto} alt="Note reference" className="w-auto max-h-96 max-w-full mx-auto block" />
           </div>
         )}
       </section>
