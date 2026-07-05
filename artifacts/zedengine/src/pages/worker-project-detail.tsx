@@ -797,8 +797,8 @@ function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
           className="w-full h-full object-cover"
         />
         {/* "Final result" label overlaid at top of image */}
-        <div className="absolute top-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-b from-black/70 to-transparent">
-          <p className="text-[10px] font-bold tracking-widest text-white/90 uppercase">
+        <div className="absolute top-0 left-0 right-0 px-3 py-3 bg-gradient-to-b from-black/75 to-transparent">
+          <p className="text-xs font-bold tracking-widest text-white uppercase">
             Final result should match product renderings
           </p>
         </div>
