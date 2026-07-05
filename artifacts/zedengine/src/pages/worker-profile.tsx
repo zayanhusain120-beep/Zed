@@ -104,6 +104,7 @@ function PaymentSetupForm({ onComplete }: { onComplete: () => void }) {
         throw new Error(d.error ?? "Failed to save");
       }
       saveProfile({ paymentMethod: method, paymentHandle: handle.trim() });
+      localStorage.setItem("zedengine_payment_setup_v2", "done");
       onComplete();
     } catch (e: any) {
       setError(e.message);
@@ -376,7 +377,11 @@ export function WorkerProfilePage() {
       && (p.status as string) !== "invited"
   );
 
-  const isPaymentSetUp = !!(profile?.paymentMethod && profile?.paymentHandle?.trim());
+  const isPaymentSetUp = !!(
+    profile?.paymentMethod &&
+    profile?.paymentHandle?.trim() &&
+    localStorage.getItem("zedengine_payment_setup_v2") === "done"
+  );
 
   const handlePaymentComplete = () => {
     setProfile(getProfile());
@@ -463,6 +468,7 @@ export function WorkerProfilePage() {
                 <button
                   onClick={() => {
                     saveProfile({ paymentMethod: "", paymentHandle: "" });
+                    localStorage.removeItem("zedengine_payment_setup_v2");
                     setProfile(getProfile());
                   }}
                   className="text-[11px] text-muted-foreground hover:text-foreground transition-colors shrink-0"

@@ -787,23 +787,79 @@ function ProjectStatusPill({ status }: { status: string }) {
 /* ─── Brief image gallery ────────────────────────────────────────────────── */
 function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
   const [active, setActive] = useState(0);
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft")  setActive((i) => Math.max(0, i - 1));
+      if (e.key === "ArrowRight") setActive((i) => Math.min(images.length - 1, i + 1));
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [images.length]);
+
+  const prev = () => setActive((i) => Math.max(0, i - 1));
+  const next = () => setActive((i) => Math.min(images.length - 1, i + 1));
+
   return (
     <div className="space-y-3">
-      <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900">
+      {/* Label above image */}
+      <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase text-center">
+        Final result should match product renderings
+      </p>
+
+      {/* Main image with arrow controls */}
+      <div className="relative aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 group">
         <img
+          key={active}
           src={images[active]}
           alt={alt}
-          className="w-full h-full object-cover transition-opacity duration-300"
+          className="w-full h-full object-cover"
         />
+        {images.length > 1 && (
+          <>
+            <button
+              onClick={prev}
+              disabled={active === 0}
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-0 hover:bg-black/70"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <button
+              onClick={next}
+              disabled={active === images.length - 1}
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-0 hover:bg-black/70"
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                <path d="M9 18l6-6-6-6" />
+              </svg>
+            </button>
+            {/* Dot indicator at bottom */}
+            <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
+              {images.slice(0, 10).map((_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setActive(i)}
+                  className={`w-1.5 h-1.5 rounded-full transition-all ${
+                    i === active ? "bg-white scale-125" : "bg-white/40"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
       </div>
+
+      {/* Thumbnail strip */}
       {images.length > 1 && (
         <div className="grid grid-cols-5 gap-1.5">
           {images.slice(0, 5).map((src, i) => (
             <button
               key={i}
               onClick={() => setActive(i)}
-              className={`aspect-square rounded-lg overflow-hidden border-2 transition-colors ${
-                active === i ? "border-foreground" : "border-transparent opacity-50 hover:opacity-80"
+              className={`aspect-[4/5] rounded-lg overflow-hidden border-2 transition-all ${
+                active === i ? "border-foreground" : "border-transparent opacity-40 hover:opacity-70"
               }`}
             >
               <img src={src} alt="" className="w-full h-full object-cover" />
