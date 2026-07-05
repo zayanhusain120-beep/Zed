@@ -276,30 +276,20 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
           <div className="lg:grid lg:grid-cols-[2fr_3fr] min-h-full">
-            {/* Left column: image gallery (desktop only) */}
-            <div className="hidden lg:block">
-              <div className="p-6 pr-4">
-                {allImages.length > 0 ? (
-                  <BriefImageGallery images={allImages} alt={project.title} />
-                ) : (
-                  <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
-                    No images
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right column: info + brief — matches public project page */}
-            <div>
-              {/* Mobile image (full-width, 4:5 ratio) */}
-              {allImages.length > 0 && (
-                <div className="lg:hidden">
-                  <div className="aspect-[4/5] bg-zinc-900 overflow-hidden">
-                    <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
-                  </div>
+            {/* Left column: image gallery — visible at all screen sizes */}
+            <div className="p-4 lg:p-6 lg:pr-4 border-b lg:border-b-0 lg:border-r border-border">
+              {allImages.length > 0 ? (
+                <BriefImageGallery images={allImages} alt={project.title} />
+              ) : (
+                <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
+                  No images
                 </div>
               )}
-              <div className="px-6 py-10 lg:px-12 lg:py-12">
+            </div>
+
+            {/* Right column: info + brief */}
+            <div>
+              <div className="px-6 py-8 lg:px-12 lg:py-12">
                 {/* Title + price — matches public page header block */}
                 <div className="mb-8 pb-6 border-b border-border">
                   <div className="flex items-start justify-between gap-4 mb-4">
