@@ -254,7 +254,7 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-sm font-semibold">${project.price}</span>
           <Badge variant="outline" className={`text-[10px] font-medium uppercase tracking-wide ${STATUS_BADGE[project.status] ?? "border-border"}`}>
-            {project.status === "needs_review" ? "In Review" : project.status.replace("_", " ")}
+            {({ claimed: "In Progress", needs_review: "In Review", revisions_requested: "Revisions", approved: "Approved", complete: "Complete", paid: "Paid" } as Record<string, string>)[project.status] ?? project.status}
           </Badge>
           {canDrop && (
             <button onClick={handleDrop} disabled={unclaimMutation.isPending}
@@ -272,15 +272,63 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
         <TabBtn active={tab === "activity"} onClick={() => setTab("activity")} icon={<Activity className="w-3.5 h-3.5" />} label="Activity" />
       </div>
 
-      {/* Brief tab */}
+      {/* Brief tab — matches public project page layout */}
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
-          <div className="max-w-2xl mx-auto px-6 py-8">
-            <ProjectTemplateBrief
-              projectId={projectId}
-              project={project}
-              fallbackImages={allImages}
-            />
+          <div className="lg:grid lg:grid-cols-[2fr_3fr] min-h-full">
+            {/* Left column: image gallery (desktop only) */}
+            <div className="hidden lg:flex flex-col gap-3 p-6 pr-4 border-r border-border">
+              <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-1">
+                Product Reference
+              </p>
+              {allImages.length > 0 ? (
+                <BriefImageGallery images={allImages} alt={project.title} />
+              ) : (
+                <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
+                  No images
+                </div>
+              )}
+            </div>
+
+            {/* Right column: info + brief */}
+            <div>
+              {/* Mobile image */}
+              {allImages.length > 0 && (
+                <div className="lg:hidden aspect-[4/3] bg-zinc-900 overflow-hidden">
+                  <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
+                </div>
+              )}
+              <div className="px-6 py-8 lg:px-10 lg:py-10 space-y-6 max-w-2xl">
+                {/* Header */}
+                <div className="pb-5 border-b border-border">
+                  <div className="flex items-start justify-between gap-4 mb-3">
+                    <div>
+                      <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-2">
+                        3D Modeling Project
+                      </p>
+                      <h1 className="text-2xl font-bold tracking-tight leading-tight">{project.title}</h1>
+                    </div>
+                    <a href={`/p/${project.id}`} target="_blank" rel="noopener noreferrer">
+                      <button className="shrink-0 flex items-center gap-1.5 text-xs font-medium border border-border rounded-lg px-3 py-1.5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors">
+                        <ExternalLink className="w-3 h-3" />
+                        Open Project Link
+                      </button>
+                    </a>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-2xl font-bold">${project.price}</span>
+                    <span className="text-sm text-muted-foreground">fixed payout</span>
+                  </div>
+                </div>
+
+                <ProjectTemplateBrief
+                  projectId={projectId}
+                  project={project}
+                  fallbackImages={allImages}
+                  hideImages
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -446,11 +494,6 @@ function WorkerSidebar({
   return (
     <aside className="hidden lg:flex flex-col w-[260px] border-l border-border bg-zinc-950/40 overflow-y-auto shrink-0">
       <div className="p-4 space-y-5">
-        {/* Status */}
-        <SidebarSection label="Status">
-          <ProjectStatusPill status={project.status} />
-        </SidebarSection>
-
         {/* Submission state */}
         <SidebarSection label="Submission">
           {latestSub ? (
@@ -739,6 +782,37 @@ function ProjectStatusPill({ status }: { status: string }) {
   };
   const { label, cls } = map[status] ?? { label: status, cls: "bg-zinc-800 text-zinc-400" };
   return <span className={`text-[11px] font-semibold px-2.5 py-1 rounded-full ${cls}`}>{label}</span>;
+}
+
+/* ─── Brief image gallery ────────────────────────────────────────────────── */
+function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
+  const [active, setActive] = useState(0);
+  return (
+    <div className="space-y-3">
+      <div className="aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900">
+        <img
+          src={images[active]}
+          alt={alt}
+          className="w-full h-full object-cover transition-opacity duration-300"
+        />
+      </div>
+      {images.length > 1 && (
+        <div className="grid grid-cols-5 gap-1.5">
+          {images.slice(0, 5).map((src, i) => (
+            <button
+              key={i}
+              onClick={() => setActive(i)}
+              className={`aspect-square rounded-lg overflow-hidden border-2 transition-colors ${
+                active === i ? "border-foreground" : "border-transparent opacity-50 hover:opacity-80"
+              }`}
+            >
+              <img src={src} alt="" className="w-full h-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function SidebarSection({ label, children }: { label: string; children: React.ReactNode }) {

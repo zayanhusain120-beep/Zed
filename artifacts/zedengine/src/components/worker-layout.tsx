@@ -57,6 +57,15 @@ function SampleModeBanner() {
   );
 }
 
+function NavBadge({ count }: { count: number }) {
+  if (!count || count <= 0) return null;
+  return (
+    <span className="ml-auto flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-md bg-foreground/10 border border-border text-[10px] font-bold text-foreground/70 tabular-nums">
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 export function WorkerLayout({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(() => {
     return localStorage.getItem("zedengine_sidebar_collapsed") === "true";
@@ -75,6 +84,9 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
 
   const myProjects = (allProjects ?? []).filter((p) => p.claimedBy === workerId);
   const inviteCount = myProjects.filter((p) => (p.status as string) === "invited").length;
+  const inProgressCount = myProjects.filter((p) =>
+    ["claimed", "needs_review", "revisions_requested"].includes(p.status),
+  ).length;
 
   const ACTIVE_STATUSES = new Set([
     "claimed", "needs_review", "revisions_requested", "approved", "complete", "paid",
@@ -109,20 +121,9 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
           collapsed ? "justify-center" : "",
         ].join(" ")}
       >
-        <span className="shrink-0 relative">
-          {icon}
-          {badge && badge > 0 && (
-            <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-blue-500 text-white text-[8px] font-bold flex items-center justify-center">
-              {badge > 9 ? "9+" : badge}
-            </span>
-          )}
-        </span>
-        {!collapsed && <span>{label}</span>}
-        {!collapsed && badge && badge > 0 ? (
-          <span className="ml-auto text-[10px] font-bold bg-blue-500/20 text-blue-400 border border-blue-500/30 px-1.5 py-0.5 rounded-full">
-            {badge}
-          </span>
-        ) : null}
+        <span className="shrink-0">{icon}</span>
+        {!collapsed && <span className="flex-1 min-w-0 truncate">{label}</span>}
+        {!collapsed && <NavBadge count={badge ?? 0} />}
       </div>
     </Link>
   );
@@ -152,7 +153,7 @@ export function WorkerLayout({ children }: { children: React.ReactNode }) {
           <div className="px-2 space-y-0.5">
             {navItem("/dashboard", <Home className="w-4 h-4" />, "Overview")}
             {navItem("/invites", <Mail className="w-4 h-4" />, "Project Invites", inviteCount)}
-            {navItem("/active-projects", <Briefcase className="w-4 h-4" />, "Active Projects")}
+            {navItem("/active-projects", <Briefcase className="w-4 h-4" />, "Active Projects", inProgressCount)}
             {navItem("/profile", <User className="w-4 h-4" />, "Profile")}
           </div>
 

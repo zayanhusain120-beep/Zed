@@ -419,6 +419,51 @@ router.patch("/projects/:id/accept-invite", requireWorker, async (req: any, res)
   }
 });
 
+// PATCH /api/projects/:id/mark-received — worker confirms they received payment
+router.patch("/projects/:id/mark-received", requireWorker, async (req: any, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    const workerId = req.workerId;
+    if (!id || !workerId) { res.status(400).json({ error: "Invalid" }); return; }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+    if (!project || project.claimedBy !== workerId) {
+      res.status(403).json({ error: "Not your project" }); return;
+    }
+    if (!["approved", "complete"].includes(project.status)) {
+      res.status(400).json({ error: "Project is not in approved state" }); return;
+    }
+    const [updated] = await db.update(projectsTable)
+      .set({ status: "paid" })
+      .where(eq(projectsTable.id, id)).returning();
+    res.json({ project: serializeProject(updated) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/worker/payment — worker updates their payment method and handle
+router.patch("/worker/payment", requireWorker, async (req: any, res): Promise<void> => {
+  try {
+    const workerId = req.workerId;
+    if (!workerId) { res.status(401).json({ error: "Unauthorized" }); return; }
+    const { paymentMethod, paymentHandle } = req.body as { paymentMethod: string; paymentHandle: string };
+    if (!paymentMethod || !paymentHandle?.trim()) {
+      res.status(400).json({ error: "paymentMethod and paymentHandle are required" }); return;
+    }
+    const [updated] = await db.update(workersTable)
+      .set({ paymentMethod, paymentHandle: paymentHandle.trim() })
+      .where(eq(workersTable.id, workerId)).returning({
+        id: workersTable.id,
+        paymentMethod: workersTable.paymentMethod,
+        paymentHandle: workersTable.paymentHandle,
+      });
+    if (!updated) { res.status(404).json({ error: "Worker not found" }); return; }
+    res.json({ ok: true, paymentMethod: updated.paymentMethod, paymentHandle: updated.paymentHandle });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PATCH /api/admin/projects/:id/assign
 router.patch("/admin/projects/:id/assign", requireAdmin, async (req, res): Promise<void> => {
   try {

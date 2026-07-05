@@ -252,11 +252,17 @@ export function WorkerOverview() {
     forceRender((n) => n + 1);
   };
 
+  const profile = getProfile();
+  const workerName = profile?.name as string | undefined;
+
   return (
     <div className="p-8 max-w-3xl mx-auto space-y-10">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
+        {workerName && (
+          <p className="text-base text-muted-foreground mt-1">Welcome, {workerName}</p>
+        )}
         {isSampleMode && (
           <p className="text-xs text-amber-400/80 mt-1 flex items-center gap-1.5">
             <FlaskConical className="w-3 h-3" />
@@ -295,19 +301,27 @@ export function WorkerOverview() {
 
       {/* ── Stats row ── */}
       <section className="grid grid-cols-3 gap-4">
-        <div className="rounded-xl border border-border bg-card px-5 py-4">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium mb-1">Active Projects</p>
+        <div className="rounded-xl border border-border bg-card px-5 py-4 flex flex-col gap-1">
+          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Active Projects</p>
           <p className="text-3xl font-bold">{inProgressProjects.length}</p>
         </div>
-        <div className="rounded-xl border border-border bg-card px-5 py-4">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium mb-1">Pending Payout</p>
-          <p className="text-3xl font-bold">
-            ${pendingPayout.toFixed(0)}
-          </p>
+        <div className="rounded-xl border border-border bg-card px-5 py-4 flex flex-col gap-1">
+          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Pending Payout</p>
+          <p className="text-3xl font-bold">${pendingPayout.toFixed(0)}</p>
+          <Link href="/profile">
+            <span className="text-[11px] text-blue-400 hover:text-blue-300 transition-colors cursor-pointer mt-1">
+              Set up payments in profile →
+            </span>
+          </Link>
         </div>
-        <div className="rounded-xl border border-border bg-card px-5 py-4">
-          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium mb-1">Total Earned</p>
+        <div className="rounded-xl border border-border bg-card px-5 py-4 flex flex-col gap-1">
+          <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">Total Earned</p>
           <p className="text-3xl font-bold">${totalPaid.toFixed(0)}</p>
+          <Link href="/profile">
+            <span className="text-[11px] text-blue-400 hover:text-blue-300 transition-colors cursor-pointer mt-1">
+              Set up payments in profile →
+            </span>
+          </Link>
         </div>
       </section>
 
