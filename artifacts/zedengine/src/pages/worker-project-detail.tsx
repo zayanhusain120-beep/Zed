@@ -276,40 +276,39 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
           <div className="lg:grid lg:grid-cols-[2fr_3fr] min-h-full">
-            {/* Left column: image gallery (desktop only) */}
-            <div className="hidden lg:flex flex-col gap-3 p-6 pr-4 border-r border-border">
-              <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-1">
-                Product Reference
-              </p>
-              {allImages.length > 0 ? (
-                <BriefImageGallery images={allImages} alt={project.title} />
-              ) : (
-                <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
-                  No images
-                </div>
-              )}
+            {/* Left column: image gallery (desktop only) — matches public project page */}
+            <div className="hidden lg:block">
+              <div className="p-6 pr-4">
+                <p className="text-xs font-bold tracking-widest text-foreground/70 uppercase mb-3">
+                  Final result should match product renderings:
+                </p>
+                {allImages.length > 0 ? (
+                  <BriefImageGallery images={allImages} alt={project.title} />
+                ) : (
+                  <div className="aspect-[4/5] rounded-2xl bg-zinc-900 flex items-center justify-center text-muted-foreground text-sm">
+                    No images
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Right column: info + brief */}
+            {/* Right column: info + brief — matches public project page */}
             <div>
-              {/* Mobile image */}
+              {/* Mobile image (full-width, 4:5 ratio) */}
               {allImages.length > 0 && (
-                <div className="lg:hidden aspect-[4/3] bg-zinc-900 overflow-hidden">
-                  <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
+                <div className="lg:hidden">
+                  <div className="aspect-[4/5] bg-zinc-900 overflow-hidden">
+                    <img src={allImages[0]} alt={project.title} className="w-full h-full object-cover" />
+                  </div>
                 </div>
               )}
-              <div className="px-6 py-8 lg:px-10 lg:py-10 space-y-6 max-w-2xl">
-                {/* Header */}
-                <div className="pb-5 border-b border-border">
-                  <div className="flex items-start justify-between gap-4 mb-3">
-                    <div>
-                      <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase mb-2">
-                        3D Modeling Project
-                      </p>
-                      <h1 className="text-2xl font-bold tracking-tight leading-tight">{project.title}</h1>
-                    </div>
+              <div className="px-6 py-10 lg:px-12 lg:py-12">
+                {/* Title + price — matches public page header block */}
+                <div className="mb-8 pb-6 border-b border-border">
+                  <div className="flex items-start justify-between gap-4 mb-4">
+                    <h1 className="text-3xl font-bold tracking-tight leading-tight">{project.title}</h1>
                     <a href={`/p/${project.id}`} target="_blank" rel="noopener noreferrer">
-                      <button className="shrink-0 flex items-center gap-1.5 text-xs font-medium border border-border rounded-lg px-3 py-1.5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors">
+                      <button className="shrink-0 flex items-center gap-1.5 text-xs font-medium border border-border rounded-lg px-3 py-1.5 text-muted-foreground hover:text-foreground hover:border-foreground/30 transition-colors whitespace-nowrap">
                         <ExternalLink className="w-3 h-3" />
                         Open Project Link
                       </button>
@@ -801,12 +800,7 @@ function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
   const next = () => setActive((i) => Math.min(images.length - 1, i + 1));
 
   return (
-    <div className="space-y-3">
-      {/* Label above image */}
-      <p className="text-[10px] font-bold tracking-widest text-foreground/50 uppercase text-center">
-        Final result should match product renderings
-      </p>
-
+    <div className="flex flex-col gap-3">
       {/* Main image with arrow controls */}
       <div className="relative aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 group">
         <img
@@ -835,31 +829,19 @@ function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
                 <path d="M9 18l6-6-6-6" />
               </svg>
             </button>
-            {/* Dot indicator at bottom */}
-            <div className="absolute bottom-3 left-0 right-0 flex justify-center gap-1.5">
-              {images.slice(0, 10).map((_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setActive(i)}
-                  className={`w-1.5 h-1.5 rounded-full transition-all ${
-                    i === active ? "bg-white scale-125" : "bg-white/40"
-                  }`}
-                />
-              ))}
-            </div>
           </>
         )}
       </div>
 
-      {/* Thumbnail strip */}
+      {/* Thumbnail strip — horizontal scroll, square thumbs, matches public page */}
       {images.length > 1 && (
-        <div className="grid grid-cols-5 gap-1.5">
-          {images.slice(0, 5).map((src, i) => (
+        <div className="flex gap-2 overflow-x-auto pb-0.5">
+          {images.map((src, i) => (
             <button
               key={i}
               onClick={() => setActive(i)}
-              className={`aspect-[4/5] rounded-lg overflow-hidden border-2 transition-all ${
-                active === i ? "border-foreground" : "border-transparent opacity-40 hover:opacity-70"
+              className={`shrink-0 w-14 h-14 rounded-xl overflow-hidden border-2 transition-colors ${
+                active === i ? "border-foreground/60" : "border-border hover:border-foreground/30"
               }`}
             >
               <img src={src} alt="" className="w-full h-full object-cover" />

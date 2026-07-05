@@ -124,8 +124,8 @@ function PaymentSetupForm({ onComplete }: { onComplete: () => void }) {
           <span className="text-foreground font-medium">Wise</span> using your provided credentials.
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          If you would like to utilize a different payment platform, please contact us and one of our
-          staff will see if we can accommodate your request.
+          If you would like to utilize a different payment platform, please contact us and we will
+          see if we can accommodate your request.
         </p>
         <p className="text-sm text-muted-foreground leading-relaxed">
           Once a project is completed, the payout will appear as pending. It usually takes us{" "}
