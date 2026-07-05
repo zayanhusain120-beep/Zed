@@ -276,12 +276,9 @@ function ClaimedView({ project, projectId }: { project: any; projectId: number }
       {tab === "brief" && (
         <div className="flex-1 overflow-y-auto">
           <div className="lg:grid lg:grid-cols-[2fr_3fr] min-h-full">
-            {/* Left column: image gallery (desktop only) — matches public project page */}
+            {/* Left column: image gallery (desktop only) */}
             <div className="hidden lg:block">
               <div className="p-6 pr-4">
-                <p className="text-xs font-bold tracking-widest text-foreground/70 uppercase mb-3">
-                  Final result should match product renderings:
-                </p>
                 {allImages.length > 0 ? (
                   <BriefImageGallery images={allImages} alt={project.title} />
                 ) : (
@@ -801,7 +798,7 @@ function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Main image with arrow controls */}
+      {/* Main image with label overlay + arrow controls */}
       <div className="relative aspect-[4/5] rounded-2xl overflow-hidden bg-zinc-900 group">
         <img
           key={active}
@@ -809,6 +806,12 @@ function BriefImageGallery({ images, alt }: { images: string[]; alt: string }) {
           alt={alt}
           className="w-full h-full object-cover"
         />
+        {/* "Final result" label overlaid at top of image */}
+        <div className="absolute top-0 left-0 right-0 px-3 py-2.5 bg-gradient-to-b from-black/70 to-transparent">
+          <p className="text-[10px] font-bold tracking-widest text-white/90 uppercase">
+            Final result should match product renderings
+          </p>
+        </div>
         {images.length > 1 && (
           <>
             <button
