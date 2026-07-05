@@ -243,6 +243,7 @@ export function AdminProjectsBoard() {
   const [selectedWorkerId, setSelectedWorkerId] = useState("");
   const [customName, setCustomName] = useState("");
   const [assigning, setAssigning] = useState(false);
+  const [inviting, setInviting] = useState(false);
   const [completing, setCompleting] = useState<number | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [selectionMode, setSelectionMode] = useState(false);
@@ -319,6 +320,25 @@ export function AdminProjectsBoard() {
       toast({ title: "Error assigning worker", variant: "destructive" });
     }
     setAssigning(false);
+  };
+
+  const handleInvite = async () => {
+    if (!assignProject || !selectedWorkerId) return;
+    setInviting(true);
+    try {
+      const res = await fetch(`/api/admin/projects/${assignProject.id}/invite`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", ...getHeaders() },
+        body: JSON.stringify({ workerId: selectedWorkerId }),
+      });
+      if (!res.ok) throw new Error("Failed");
+      toast({ title: "Invite sent to worker" });
+      setAssignProject(null);
+      fetchBoard();
+    } catch {
+      toast({ title: "Error sending invite", variant: "destructive" });
+    }
+    setInviting(false);
   };
 
   const handleDeleteProject = async (projectId: number) => {
@@ -602,12 +622,21 @@ export function AdminProjectsBoard() {
           </div>
           <DialogFooter className="gap-2">
             <Button variant="ghost" onClick={() => setAssignProject(null)}>Cancel</Button>
-            <Button
-              onClick={handleAssign}
-              disabled={assigning || (assignMode === "worker" ? !selectedWorkerId : !customName.trim())}
-            >
-              {assigning ? "Assigning…" : "Assign"}
-            </Button>
+            {assignMode === "worker" ? (
+              <Button
+                onClick={handleInvite}
+                disabled={inviting || !selectedWorkerId}
+              >
+                {inviting ? "Sending…" : "Invite"}
+              </Button>
+            ) : (
+              <Button
+                onClick={handleAssign}
+                disabled={assigning || !customName.trim()}
+              >
+                {assigning ? "Assigning…" : "Assign"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -380,6 +380,45 @@ router.get("/admin/projects-board", requireAdmin, async (_req, res): Promise<voi
   }
 });
 
+// PATCH /api/admin/projects/:id/invite — invite a registered worker (status stays "invited" until they accept)
+router.patch("/admin/projects/:id/invite", requireAdmin, async (req, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    if (!id) { res.status(400).json({ error: "Invalid ID" }); return; }
+    const { workerId } = req.body as { workerId: string };
+    if (!workerId) { res.status(400).json({ error: "workerId required" }); return; }
+    const [worker] = await db.select({ name: workersTable.name })
+      .from(workersTable).where(eq(workersTable.id, workerId));
+    if (!worker) { res.status(404).json({ error: "Worker not found" }); return; }
+    const [updated] = await db.update(projectsTable)
+      .set({ claimedBy: workerId, claimedByName: worker.name, status: "invited", claimedAt: null })
+      .where(eq(projectsTable.id, id)).returning();
+    if (!updated) { res.status(404).json({ error: "Not found" }); return; }
+    res.json({ project: serializeProject(updated) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PATCH /api/projects/:id/accept-invite — worker accepts their invite; countdown starts here
+router.patch("/projects/:id/accept-invite", requireWorker, async (req: any, res): Promise<void> => {
+  try {
+    const id = Number(req.params.id);
+    const workerId = req.workerId;
+    if (!id || !workerId) { res.status(400).json({ error: "Invalid" }); return; }
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, id));
+    if (!project || project.status !== "invited" || project.claimedBy !== workerId) {
+      res.status(403).json({ error: "Not your invite or already accepted" }); return;
+    }
+    const [updated] = await db.update(projectsTable)
+      .set({ status: "claimed", claimedAt: new Date() })
+      .where(eq(projectsTable.id, id)).returning();
+    res.json({ project: serializeProject(updated) });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // PATCH /api/admin/projects/:id/assign
 router.patch("/admin/projects/:id/assign", requireAdmin, async (req, res): Promise<void> => {
   try {

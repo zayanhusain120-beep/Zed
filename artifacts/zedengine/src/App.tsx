@@ -10,8 +10,9 @@ import { AdminLayout } from "@/components/admin-layout";
 import { LandingPage } from "@/pages/landing";
 import { PasscodePage } from "@/pages/passcode";
 import { SignupPage } from "@/pages/signup";
-import { SheetsProductPage } from "@/pages/sheets-product";
-import { WorkerDashboard } from "@/pages/worker-dashboard";
+import { WorkerOverview } from "@/pages/worker-overview";
+import { WorkerInvitesPage } from "@/pages/worker-invites";
+import { WorkerActiveProjectsPage } from "@/pages/worker-active-projects";
 import { WorkerProjectDetail } from "@/pages/worker-project-detail";
 import { AdminDashboard } from "@/pages/admin-dashboard";
 import { AdminProjectForm } from "@/pages/admin-project-form";
@@ -90,14 +91,21 @@ function AppRoutes() {
       <Route path="/dashboard">
         {() => (
           <ProtectedWorkerRoute>
-            <WorkerDashboard />
+            <WorkerOverview />
           </ProtectedWorkerRoute>
         )}
       </Route>
-      <Route path="/sheets-product/:key">
+      <Route path="/invites">
         {() => (
           <ProtectedWorkerRoute>
-            <SheetsProductPage />
+            <WorkerInvitesPage />
+          </ProtectedWorkerRoute>
+        )}
+      </Route>
+      <Route path="/active-projects">
+        {() => (
+          <ProtectedWorkerRoute>
+            <WorkerActiveProjectsPage />
           </ProtectedWorkerRoute>
         )}
       </Route>
