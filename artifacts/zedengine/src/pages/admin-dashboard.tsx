@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 
 const STATUS_COLOR: Record<string, string> = {
   available:            "border-blue-500/40 text-blue-300",
+  invited:              "border-purple-500/40 text-purple-300",
   claimed:              "border-orange-500/40 text-orange-300",
   needs_review:         "border-amber-600 text-amber-400",
   revisions_requested:  "border-orange-600 text-orange-400",
@@ -22,6 +23,7 @@ const STATUS_COLOR: Record<string, string> = {
 };
 const STATUS_DOT: Record<string, string> = {
   available:            "bg-blue-400",
+  invited:              "bg-purple-400",
   claimed:              "bg-orange-400",
   needs_review:         "bg-amber-400",
   revisions_requested:  "bg-orange-400",
@@ -31,6 +33,7 @@ const STATUS_DOT: Record<string, string> = {
 };
 const STATUS_LABEL: Record<string, string> = {
   available:            "Active",
+  invited:              "Invited",
   claimed:              "In Progress",
   needs_review:         "Needs Review",
   revisions_requested:  "Revisions",
@@ -39,6 +42,7 @@ const STATUS_LABEL: Record<string, string> = {
   paid:                 "Paid",
 };
 
+const INVITED_STATUSES    = new Set(["invited"]);
 const IN_PROGRESS_STATUSES = new Set(["claimed", "needs_review", "revisions_requested"]);
 const CLOSED_STATUSES       = new Set(["approved", "complete", "paid"]);
 
@@ -95,6 +99,7 @@ export function AdminDashboard() {
   /* ── Bucket into pipeline groups ── */
   const needsConfigProducts:  SheetProduct[]                               = [];
   const activeSheetProducts:  { product: SheetProduct; db: DbProject }[]  = [];
+  const invitedProducts:      { product: SheetProduct; db: DbProject }[]  = [];
   const inProgressProducts:   { product: SheetProduct; db: DbProject }[]  = [];
   const closedProducts:       { product: SheetProduct; db: DbProject }[]  = [];
 
@@ -104,6 +109,8 @@ export function AdminDashboard() {
       needsConfigProducts.push(product);
     } else if (db.status === "available") {
       activeSheetProducts.push({ product, db });
+    } else if (INVITED_STATUSES.has(db.status)) {
+      invitedProducts.push({ product, db });
     } else if (IN_PROGRESS_STATUSES.has(db.status)) {
       inProgressProducts.push({ product, db });
     } else if (CLOSED_STATUSES.has(db.status)) {
@@ -118,12 +125,14 @@ export function AdminDashboard() {
     (p) => !sheetProducts?.find((sp) => sp.product_name === p.title)
   );
   const orphanActive     = orphanDbProjects.filter(p => p.status === "available");
+  const orphanInvited    = orphanDbProjects.filter(p => INVITED_STATUSES.has(p.status));
   const orphanInProgress = orphanDbProjects.filter(p => IN_PROGRESS_STATUSES.has(p.status));
   const orphanClosed     = orphanDbProjects.filter(p => CLOSED_STATUSES.has(p.status));
 
   /* Total counts */
   const needsConfigCount = needsConfigProducts.length;
   const activeCount      = activeSheetProducts.length + orphanActive.length;
+  const invitedCount     = invitedProducts.length + orphanInvited.length;
   const inProgressCount  = inProgressProducts.length + orphanInProgress.length;
   const completedCount   = closedProducts.length + orphanClosed.length;
 
@@ -180,6 +189,16 @@ export function AdminDashboard() {
                 <CatalogCard key={i} product={product} dbProject={db} onDelete={() => handleDeleteProject(db.id)} />
               ))}
               {orphanActive.map((p) => (
+                <DbOnlyCard key={p.id} project={p} onDelete={() => handleDeleteProject(p.id)} />
+              ))}
+            </Section>
+
+            {/* ── INVITED ──────────────────────────────────────────────── */}
+            <Section title="Invited" count={invitedCount}>
+              {invitedProducts.map(({ product, db }, i) => (
+                <CatalogCard key={i} product={product} dbProject={db} onDelete={() => handleDeleteProject(db.id)} />
+              ))}
+              {orphanInvited.map((p) => (
                 <DbOnlyCard key={p.id} project={p} onDelete={() => handleDeleteProject(p.id)} />
               ))}
             </Section>
