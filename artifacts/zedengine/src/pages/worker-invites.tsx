@@ -92,30 +92,44 @@ function AcceptDialog({
   onConfirm: () => void;
   accepting: boolean;
 }) {
+  const [briefRead, setBriefRead] = useState(false);
+  const handleOpenChange = (v: boolean) => { if (!v) { setBriefRead(false); onClose(); } };
+
   if (!project) return null;
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Accept Project Invite?</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-1">
           <p className="text-sm font-medium text-foreground">{project.title}</p>
-          <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 space-y-2">
+          <div className="rounded-xl bg-amber-500/10 border border-amber-500/25 px-4 py-3 space-y-1.5">
             <p className="text-sm text-amber-300 font-medium">
               Your first deliverable will be due in 48 hours.
             </p>
             <p className="text-xs text-amber-400/70 leading-relaxed">
-              Make sure you have read the project brief and are confident you can complete the task before accepting.
               The countdown begins the moment you confirm.
             </p>
           </div>
+          {/* Confirmation checkbox */}
+          <label className="flex items-start gap-3 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={briefRead}
+              onChange={(e) => setBriefRead(e.target.checked)}
+              className="mt-0.5 w-4 h-4 shrink-0 cursor-pointer accent-white"
+            />
+            <span className="text-sm text-foreground leading-snug select-none">
+              I have read the project brief and I am able to complete this task.
+            </span>
+          </label>
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="ghost" onClick={onClose} disabled={accepting}>
+          <Button variant="ghost" onClick={() => { setBriefRead(false); onClose(); }} disabled={accepting}>
             Cancel
           </Button>
-          <Button onClick={onConfirm} disabled={accepting}>
+          <Button onClick={onConfirm} disabled={accepting || !briefRead}>
             {accepting ? "Accepting…" : "Confirm & Accept"}
           </Button>
         </DialogFooter>

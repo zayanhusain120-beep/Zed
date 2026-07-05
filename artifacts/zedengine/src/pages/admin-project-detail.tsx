@@ -132,20 +132,31 @@ export function AdminProjectDetail() {
   const doAssign = async () => {
     setAssigning(true);
     try {
-      const body = assignMode === "worker"
-        ? { workerId: selectedWorkerId }
-        : { customName: assignName.trim() };
-      const res = await fetch(`/api/admin/projects/${projectId}/assign`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", ...getHeaders() },
-        body: JSON.stringify(body),
-      });
-      if (!res.ok) throw new Error("Failed");
-      setAssignOpen(false);
-      invalidate();
-      toast({ title: "Worker assigned" });
+      if (assignMode === "worker") {
+        // Platform worker → send invite; they must accept before countdown starts
+        const res = await fetch(`/api/admin/projects/${projectId}/invite`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...getHeaders() },
+          body: JSON.stringify({ workerId: selectedWorkerId }),
+        });
+        if (!res.ok) throw new Error("Failed");
+        setAssignOpen(false);
+        invalidate();
+        toast({ title: "Invite sent — waiting for worker to accept" });
+      } else {
+        // 3rd-party custom name → assign directly (no platform access)
+        const res = await fetch(`/api/admin/projects/${projectId}/assign`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", ...getHeaders() },
+          body: JSON.stringify({ customName: assignName.trim() }),
+        });
+        if (!res.ok) throw new Error("Failed");
+        setAssignOpen(false);
+        invalidate();
+        toast({ title: "Worker assigned" });
+      }
     } catch {
-      toast({ title: "Error assigning worker", variant: "destructive" });
+      toast({ title: assignMode === "worker" ? "Error sending invite" : "Error assigning worker", variant: "destructive" });
     }
     setAssigning(false);
   };
@@ -611,7 +622,9 @@ function AssignWorkerDialog({
         <DialogFooter className="gap-2">
           <Button variant="ghost" onClick={onClose}>Cancel</Button>
           <Button onClick={onAssign} disabled={assigning || !canSubmit}>
-            {assigning ? "Assigning…" : "Assign"}
+            {assigning
+              ? (mode === "worker" ? "Sending…" : "Assigning…")
+              : (mode === "worker" ? "Send Invite" : "Assign")}
           </Button>
         </DialogFooter>
       </DialogContent>
