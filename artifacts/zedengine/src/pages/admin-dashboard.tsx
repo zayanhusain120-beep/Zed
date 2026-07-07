@@ -5,9 +5,11 @@ import {
   getListProjectsQueryKey,
 } from "@workspace/api-client-react";
 import { Link } from "wouter";
-import { AlertCircle, Trash2 } from "lucide-react";
-import { useSheetProducts, getHeroImage, getDaysOnMarket, type SheetProduct } from "@/lib/use-sheet-products";
+import { AlertCircle, Trash2, RefreshCw } from "lucide-react";
+import { useSheetProducts, getHeroImage, getDaysOnMarket, type SheetProduct, SHEET_PRODUCTS_KEY } from "@/lib/use-sheet-products";
 import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 /* ─── Status maps ────────────────────────────────────────────────────────── */
 
@@ -71,6 +73,9 @@ function daysSince(dateStr: string | undefined): string | undefined {
 
 export function AdminDashboard() {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+
   const { data: stats, isLoading: isLoadingStats } = useGetDashboardStats({
     query: { enabled: true, queryKey: getGetDashboardStatsQueryKey() },
   });
@@ -78,7 +83,20 @@ export function AdminDashboard() {
     {},
     { query: { queryKey: getListProjectsQueryKey({}) } },
   );
-  const { data: sheetProducts, isLoading: isLoadingSheets } = useSheetProducts();
+  const { data: sheetProducts, isLoading: isLoadingSheets, refetch: refetchSheets } = useSheetProducts();
+
+  const handleRefreshSheets = async () => {
+    setRefreshing(true);
+    try {
+      await fetch("/api/sheets/invalidate-cache", { method: "POST", headers: getHeaders() });
+      await queryClient.invalidateQueries({ queryKey: SHEET_PRODUCTS_KEY });
+      await refetchSheets();
+      toast({ title: "Sheet refreshed — showing latest products" });
+    } catch {
+      toast({ title: "Failed to refresh sheet", variant: "destructive" });
+    }
+    setRefreshing(false);
+  };
 
   const isLoading = isLoadingProjects || isLoadingSheets;
 
@@ -150,6 +168,14 @@ export function AdminDashboard() {
               : "All projects up to date"}
           </p>
         </div>
+        <button
+          onClick={handleRefreshSheets}
+          disabled={refreshing}
+          className="flex items-center gap-2 text-xs font-medium text-muted-foreground hover:text-foreground border border-border hover:border-foreground/30 rounded-lg px-3 py-2 transition-colors disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+          {refreshing ? "Refreshing…" : "Refresh Sheet"}
+        </button>
       </div>
 
       <div className="p-8 space-y-10">
