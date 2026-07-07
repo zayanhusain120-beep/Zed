@@ -11,6 +11,7 @@ export type ProjectUpdateStatus = typeof ProjectUpdateStatus[keyof typeof Projec
 
 export const ProjectUpdateStatus = {
   available: 'available',
+  invited: 'invited',
   claimed: 'claimed',
   needs_review: 'needs_review',
   revisions_requested: 'revisions_requested',

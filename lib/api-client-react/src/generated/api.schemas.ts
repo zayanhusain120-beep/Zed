@@ -19,6 +19,7 @@ export type ProjectStatus = typeof ProjectStatus[keyof typeof ProjectStatus];
 
 export const ProjectStatus = {
   available: 'available',
+  invited: 'invited',
   claimed: 'claimed',
   needs_review: 'needs_review',
   revisions_requested: 'revisions_requested',
@@ -78,6 +79,7 @@ export type ProjectUpdateStatus = typeof ProjectUpdateStatus[keyof typeof Projec
 
 export const ProjectUpdateStatus = {
   available: 'available',
+  invited: 'invited',
   claimed: 'claimed',
   needs_review: 'needs_review',
   revisions_requested: 'revisions_requested',
@@ -437,6 +439,7 @@ export type ListProjectsStatus = typeof ListProjectsStatus[keyof typeof ListProj
 
 export const ListProjectsStatus = {
   available: 'available',
+  invited: 'invited',
   claimed: 'claimed',
   needs_review: 'needs_review',
   revisions_requested: 'revisions_requested',

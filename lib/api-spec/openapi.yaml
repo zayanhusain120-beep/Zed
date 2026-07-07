@@ -232,7 +232,7 @@ paths:
           name: status
           schema:
             type: string
-            enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
+            enum: [available, invited, claimed, needs_review, revisions_requested, approved, complete, paid]
         - in: query
           name: claimedBy
           schema:
@@ -661,7 +661,7 @@ components:
           type: string
         status:
           type: string
-          enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
+          enum: [available, invited, claimed, needs_review, revisions_requested, approved, complete, paid]
         coverImage:
           type: ["string", "null"]
         referenceImages:
@@ -736,7 +736,7 @@ components:
           type: string
         status:
           type: string
-          enum: [available, claimed, needs_review, revisions_requested, approved, complete, paid]
+          enum: [available, invited, claimed, needs_review, revisions_requested, approved, complete, paid]
         coverImage:
           type: string
         referenceImages:

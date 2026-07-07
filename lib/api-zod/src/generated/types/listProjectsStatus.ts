@@ -11,6 +11,7 @@ export type ListProjectsStatus = typeof ListProjectsStatus[keyof typeof ListProj
 
 export const ListProjectsStatus = {
   available: 'available',
+  invited: 'invited',
   claimed: 'claimed',
   needs_review: 'needs_review',
   revisions_requested: 'revisions_requested',
