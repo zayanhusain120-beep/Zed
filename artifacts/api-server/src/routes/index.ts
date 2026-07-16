@@ -10,6 +10,7 @@ import sheetsRouter from "./sheets";
 import storageRouter from "./storage";
 import screeningRouter from "./screening";
 import emailOtpRouter from "./email-otp";
+import gcodeRouter from "./gcode";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(sheetsRouter);
 router.use(storageRouter);
 router.use(screeningRouter);
 router.use(emailOtpRouter);
+router.use(gcodeRouter);
 
 export default router;

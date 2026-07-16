@@ -66,6 +66,18 @@ export default defineConfig({
     fs: {
       strict: true,
     },
+    // Replit's platform router handles /api routing to the API server in
+    // production and in the Replit workspace. Outside Replit (local dev),
+    // there's no such router, so proxy /api to the local API server directly.
+    proxy:
+      process.env.REPL_ID === undefined
+        ? {
+            "/api": {
+              target: `http://localhost:${process.env.API_PORT || 8080}`,
+              changeOrigin: true,
+            },
+          }
+        : undefined,
   },
   preview: {
     port,

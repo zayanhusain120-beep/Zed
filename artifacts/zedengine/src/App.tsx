@@ -20,6 +20,7 @@ import { AdminProjectDetail } from "@/pages/admin-project-detail";
 import { AdminWorkers } from "@/pages/admin-workers";
 import { AdminScreeningPage } from "@/pages/admin-screening";
 import { AdminSampleProjectPage } from "@/pages/admin-sample-project";
+import { AdminFileManagement } from "@/pages/admin-file-management";
 import { AdminProjectTemplatePage } from "@/pages/admin-project-template";
 import { AdminProjectsBoard } from "@/pages/admin-projects";
 import { PublicProjectPage } from "@/pages/public-project";
@@ -191,6 +192,13 @@ function AppRoutes() {
         {() => (
           <ProtectedAdminRoute>
             <AdminSampleProjectPage />
+          </ProtectedAdminRoute>
+        )}
+      </Route>
+      <Route path="/admin/file-management">
+        {() => (
+          <ProtectedAdminRoute>
+            <AdminFileManagement />
           </ProtectedAdminRoute>
         )}
       </Route>

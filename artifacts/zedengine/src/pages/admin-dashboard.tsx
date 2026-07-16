@@ -8,7 +8,7 @@ import { Link } from "wouter";
 import { AlertCircle, Trash2, RefreshCw } from "lucide-react";
 import { useSheetProducts, getHeroImage, getDaysOnMarket, type SheetProduct, SHEET_PRODUCTS_KEY } from "@/lib/use-sheet-products";
 import { useToast } from "@/hooks/use-toast";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
 /* ─── Status maps ────────────────────────────────────────────────────────── */
@@ -85,6 +85,17 @@ export function AdminDashboard() {
   );
   const { data: sheetProducts, isLoading: isLoadingSheets, refetch: refetchSheets } = useSheetProducts();
 
+  // A product only needs configuration once any of its variants still needs
+  // gcode — same rule the Projects page uses. Pulled from the same endpoint
+  // rather than recomputed here, so the two pages can't drift out of sync.
+  const [unconfiguredNames, setUnconfiguredNames] = useState<Set<string> | null>(null);
+  useEffect(() => {
+    fetch("/api/admin/projects-board", { headers: getHeaders() })
+      .then((res) => res.json())
+      .then((json) => setUnconfiguredNames(new Set((json.unconfiguredRows ?? []).map((r: SheetProduct) => r.product_name))))
+      .catch(() => setUnconfiguredNames(new Set()));
+  }, []);
+
   const handleRefreshSheets = async () => {
     setRefreshing(true);
     try {
@@ -98,7 +109,7 @@ export function AdminDashboard() {
     setRefreshing(false);
   };
 
-  const isLoading = isLoadingProjects || isLoadingSheets;
+  const isLoading = isLoadingProjects || isLoadingSheets || !unconfiguredNames;
 
   const handleDeleteProject = async (projectId: number) => {
     if (!confirm("Delete this project permanently?")) return;
@@ -124,7 +135,10 @@ export function AdminDashboard() {
   sheetProducts?.forEach((product) => {
     const db = projects?.find((p) => p.title === product.product_name) as DbProject | undefined;
     if (!db) {
-      needsConfigProducts.push(product);
+      // No project configured yet — only show it here if it's actually still
+      // waiting on gcode. A product whose gcode is already done doesn't need
+      // a project at all, so it's correctly absent from every bucket.
+      if (unconfiguredNames?.has(product.product_name)) needsConfigProducts.push(product);
     } else if (db.status === "available") {
       activeSheetProducts.push({ product, db });
     } else if (INVITED_STATUSES.has(db.status)) {

@@ -25,7 +25,7 @@ channel = "stable-25_05"
 [userenv]
 
 [userenv.shared]
-SHEETS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxgWb5Du8cu69atKLKsgRAun5uChTQxtsR-7Y2HYmO4_llws0WM5J8p-xVDC4QB5fWhHQ/exec"
+SHEETS_ENDPOINT = "https://script.google.com/macros/s/AKfycbxsqtlQTFyEvgJ51xdy4jfXqKh-GP8aL74juWtfKlOuadqN4xaHT-QrMy5eukUXVZDcag/exec"
 
 [objectStorage]
 defaultBucketID = "replit-objstore-0f2180b7-5119-4cba-9127-66e565f9507d"

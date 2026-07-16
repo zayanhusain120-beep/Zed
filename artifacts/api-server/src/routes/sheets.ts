@@ -1,27 +1,15 @@
 import { Router, type IRouter } from "express";
 import { eq, and, or, desc } from "drizzle-orm";
 import { db, projectsTable, workersTable, appSettingsTable } from "@workspace/db";
+import { fetchSheetProducts, invalidateSheetsCache } from "../lib/sheetsFeed";
+import { getProductGcodeRollup } from "../lib/gcodeRollup";
 
 const router: IRouter = Router();
 
 const SAMPLE_PROJECTS_KEY = "sample_projects";
 
-// ── In-memory cache (regular feed only) ──────────────────────────────────────
-let cache: { data: any[]; ts: number } | null = null;
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
 async function fetchSheets(): Promise<any[]> {
-  const now = Date.now();
-  if (cache && now - cache.ts < CACHE_TTL) return cache.data;
-
-  const url = process.env["SHEETS_ENDPOINT"];
-  if (!url) throw new Error("SHEETS_ENDPOINT environment variable is not set");
-
-  const res = await fetch(`${url}?sheet=replit-feed`);
-  if (!res.ok) throw new Error(`Sheets fetch failed: ${res.status}`);
-  const json = await res.json() as { data: any[] };
-  cache = { data: json.data, ts: now };
-  return json.data;
+  return fetchSheetProducts();
 }
 
 async function getSampleProjects(): Promise<any[]> {
@@ -86,7 +74,7 @@ router.get("/sheets/sample", async (_req, res): Promise<void> => {
 // POST /api/sheets/invalidate-cache — force refresh (admin)
 router.post("/sheets/invalidate-cache", (req: any, res): void => {
   if (req.headers["x-role"] !== "admin") { res.status(403).json({ error: "Forbidden" }); return; }
-  cache = null;
+  invalidateSheetsCache();
   res.json({ ok: true });
 });
 
@@ -362,14 +350,24 @@ router.post("/sheets/claim", requireWorker, async (req: any, res): Promise<void>
 // GET /api/admin/projects-board
 router.get("/admin/projects-board", requireAdmin, async (_req, res): Promise<void> => {
   try {
-    const [sheetRows, dbProjects, workers] = await Promise.all([
+    const [sheetRows, dbProjects, workers, gcodeRollup] = await Promise.all([
       fetchSheets().catch(() => []),
       db.select().from(projectsTable).orderBy(desc(projectsTable.createdAt)),
       db.select({ id: workersTable.id, name: workersTable.name, email: workersTable.email })
         .from(workersTable).where(eq(workersTable.suspended, false)),
+      getProductGcodeRollup(),
     ]);
     const configuredTitles = new Set(dbProjects.map((p: any) => p.title));
-    const unconfiguredRows = sheetRows.filter((row: any) => !configuredTitles.has(row.product_name));
+    // A product needs configuration automatically as soon as any of its
+    // variants still needs a gcode file — that's the whole point of
+    // configuring it (to set up the work order that produces the gcode).
+    // Once every variant has moved past "needs_gcode", there's nothing left
+    // to configure.
+    const unconfiguredRows = sheetRows.filter((row: any) => {
+      if (configuredTitles.has(row.product_name)) return false;
+      const rollup = gcodeRollup.get(row.product_name);
+      return rollup ? rollup.needsGcodeCount > 0 : true;
+    });
     const sheetDates: Record<string, string> = {};
     for (const row of sheetRows) {
       if (row["Date Created"]) sheetDates[row.product_name] = row["Date Created"];
@@ -504,7 +502,7 @@ router.patch("/admin/projects/:id/complete-project", requireAdmin, async (req, r
 router.delete("/admin/reset-all-projects", requireAdmin, async (req: any, res): Promise<void> => {
   try {
     await db.delete(projectsTable);
-    cache = null;
+    invalidateSheetsCache();
     res.json({ ok: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
